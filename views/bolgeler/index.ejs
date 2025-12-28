@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= title %></h1>
+            <a href="/bolgeler/create" class="btn btn-success">Yeni Bölge Ekle</a>
+        </div>
+
+        <!-- Bölge Karşılaştırma - Risk Bileşenleri (Radar Analizi) -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h2 style="margin: 0; font-size: 1.5rem; color: #1e3a5f;">Bölge Karşılaştırma – Risk Bileşenleri (Radar Analizi)</h2>
+            </div>
+            <div class="card-body">
+                <p style="color: #718096; margin-bottom: 1.5rem; font-size: 0.95rem;">
+                    Bu grafik, bölgeleri risk bileşenlerine göre karşılaştırır ve aynı ortalama riske sahip bölgelerin neden farklı önceliklendirildiğini gösterir. Karar destek amaçlıdır, sadece karşılaştırma yapar.
+                </p>
+                
+                <div style="margin-bottom: 1.5rem;">
+                    <label for="bolgeSecimRadar" style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #4a5568;">
+                        Bölge Seçimi (Çoklu seçim yapabilirsiniz):
+                    </label>
+                    <select id="bolgeSecimRadar" multiple style="width: 100%; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.95rem; min-height: 120px;">
+                        <option value="">Yükleniyor...</option>
+                    </select>
+                </div>
+                
+                <div style="position: relative; height: 400px; margin-top: 1.5rem;">
+                    <canvas id="riskBilesenleriRadarChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Bölge Adı</th>
+                            <th>İl</th>
+                            <th>İlçe</th>
+                            <th>Nüfus</th>
+                            <th>Bina Sayısı</th>
+                            <th>Ortalama Risk <span style="color: #999; font-size: 0.8em;">⬇</span></th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (bolgeler && bolgeler.length > 0) { %>
+                            <% bolgeler.forEach(bolge => { %>
+                                <tr>
+                                    <td><%= bolge.bolgeler_id %></td>
+                                    <td><strong><%= bolge.bolgeler_ad %></strong></td>
+                                    <td><%= bolge.il %></td>
+                                    <td><%= bolge.ilce %></td>
+                                    <td><%= bolge.nufus || 0 %></td>
+                                    <td><%= bolge.toplam_bina_sayisi || 0 %></td>
+                                    <td>
+                                        <% 
+                                            const risk = parseFloat(bolge.ortalama_risk_skoru) || 0;
+                                            let riskKategori = 'dusuk';
+                                            let riskLabel = 'Düşük';
+                                            let riskClass = 'badge-success';
+                                            
+                                            if (risk >= 60) {
+                                                riskKategori = 'yuksek';
+                                                riskLabel = 'Yüksek';
+                                                riskClass = 'badge-danger';
+                                            } else if (risk >= 40) {
+                                                riskKategori = 'orta';
+                                                riskLabel = 'Orta';
+                                                riskClass = 'badge-warning';
+                                            }
+                                        %>
+                                        <span class="badge <%= riskClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                            <%= riskLabel %> (<%= risk.toFixed(1) %>)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            <a href="/bolgeler/<%= bolge.bolgeler_id %>" class="btn btn-sm btn-primary" title="Risk, maliyet ve önerilen senaryo detayları">Detay</a>
+                                            <a href="/bolgeler/<%= bolge.bolgeler_id %>/edit" class="btn btn-sm btn-warning">Düzenle</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="8" class="text-center">Bölge bulunamadı. <a href="/bolgeler/create">İlk bölgeyi ekleyin</a></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+
+    <script>
+        // Radar Chart için global değişkenler
+        let riskBilesenleriData = [];
+        let riskBilesenleriRadarChart = null;
+        
+        // Risk bileşenleri verilerini yükle
+        async function loadRiskBilesenleri() {
+            try {
+                const select = document.getElementById('bolgeSecimRadar');
+                if (select) {
+                    select.innerHTML = '<option value="">Yükleniyor...</option>';
+                }
+                
+                const response = await fetch('/api/bolgeler/risk-bilesenleri');
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('API Hatası:', response.status, errorText);
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                
+                if (!result.success) {
+                    throw new Error(result.error || 'Veri alınamadı');
+                }
+                
+                if (result.data && result.data.length > 0) {
+                    riskBilesenleriData = result.data;
+                    populateBolgeSelect();
+                    initRadarChart();
+                } else {
+                    console.warn('Risk bileşenleri verisi boş');
+                    if (select) {
+                        select.innerHTML = '<option value="">Veri bulunamadı - Lütfen veritabanında risk verisi olduğundan emin olun</option>';
+                    }
+                }
+            } catch (error) {
+                console.error('Risk bileşenleri yüklenirken hata:', error);
+                const select = document.getElementById('bolgeSecimRadar');
+                if (select) {
+                    const errorMsg = error.message || 'Bilinmeyen hata';
+                    select.innerHTML = `<option value="">Hata: ${errorMsg}</option>`;
+                }
+            }
+        }
+        
+        // Bölge seçim dropdown'unu doldur
+        function populateBolgeSelect() {
+            const select = document.getElementById('bolgeSecimRadar');
+            if (!select) return;
+            
+            select.innerHTML = '';
+            
+            riskBilesenleriData.forEach((bolge, index) => {
+                const option = document.createElement('option');
+                option.value = bolge.bolgeler_id;
+                const toplamRisk = Number(bolge.toplam_risk_ort) || 0;
+                option.textContent = `${bolge.bolgeler_ad} (Risk: ${toplamRisk.toFixed(1)})`;
+                // Varsayılan olarak ilk 3 bölgeyi seç
+                if (index < 3) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+            
+            // Değişiklik dinleyicisi
+            select.addEventListener('change', () => {
+                initRadarChart();
+            });
+        }
+        
+        // Radar Chart'ı oluştur
+        function initRadarChart() {
+            const ctx = document.getElementById('riskBilesenleriRadarChart');
+            if (!ctx || riskBilesenleriData.length === 0) return;
+            
+            const select = document.getElementById('bolgeSecimRadar');
+            const selectedIds = Array.from(select.selectedOptions).map(opt => parseInt(opt.value));
+            
+            if (selectedIds.length === 0) {
+                if (riskBilesenleriRadarChart) {
+                    riskBilesenleriRadarChart.destroy();
+                    riskBilesenleriRadarChart = null;
+                }
+                return;
+            }
+            
+            // Seçili bölgelerin verilerini al
+            const selectedBolgeler = riskBilesenleriData.filter(b => selectedIds.includes(b.bolgeler_id));
+            
+            // Renk paleti
+            const colors = [
+                { border: 'rgba(220, 53, 69, 1)', fill: 'rgba(220, 53, 69, 0.2)' }, // Kırmızı
+                { border: 'rgba(243, 156, 18, 1)', fill: 'rgba(243, 156, 18, 0.2)' }, // Turuncu
+                { border: 'rgba(44, 74, 122, 1)', fill: 'rgba(44, 74, 122, 0.2)' },   // Mavi
+                { border: 'rgba(39, 174, 96, 1)', fill: 'rgba(39, 174, 96, 0.2)' },   // Yeşil
+                { border: 'rgba(128, 128, 128, 1)', fill: 'rgba(128, 128, 128, 0.2)' } // Gri
+            ];
+            
+            // Dataset'leri hazırla
+            const datasets = selectedBolgeler.map((bolge, index) => {
+                const color = colors[index % colors.length];
+                // Tüm risk değerlerini Number() ile dönüştür ve null/undefined için 0 kullan
+                const yapisalRisk = Number(bolge.yapisal_risk_ort) || 0;
+                const zeminRisk = Number(bolge.zemin_risk_ort) || 0;
+                const nufusRisk = Number(bolge.nufus_risk_ort) || 0;
+                const sosyalRisk = Number(bolge.sosyal_risk_ort) || 0;
+                const toplamRisk = Number(bolge.toplam_risk_ort) || 0;
+                
+                return {
+                    label: bolge.bolgeler_ad,
+                    data: [
+                        yapisalRisk,
+                        zeminRisk,
+                        nufusRisk,
+                        sosyalRisk,
+                        toplamRisk
+                    ],
+                    borderColor: color.border,
+                    backgroundColor: color.fill,
+                    borderWidth: 2,
+                    pointBackgroundColor: color.border,
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: color.border
+                };
+            });
+            
+            // Chart'ı oluştur veya güncelle
+            if (riskBilesenleriRadarChart) {
+                riskBilesenleriRadarChart.destroy();
+            }
+            
+            riskBilesenleriRadarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Yapısal Risk', 'Zemin Riski', 'Nüfus Riski', 'Sosyal Risk', 'Toplam Risk'],
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    elements: {
+                        line: {
+                            borderWidth: 3,
+                            tension: 0.1
+                        },
+                        point: {
+                            radius: 5,
+                            hoverRadius: 7,
+                            borderWidth: 2
+                        }
+                    },
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            min: 0,
+                            ticks: {
+                                stepSize: 20,
+                                font: {
+                                    size: 11,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#718096',
+                                backdropColor: 'transparent'
+                            },
+                            grid: {
+                                color: '#e2e8f0',
+                                lineWidth: 1
+                            },
+                            angleLines: {
+                                color: '#e2e8f0',
+                                lineWidth: 1
+                            },
+                            pointLabels: {
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#1e3a5f',
+                                padding: 12
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    size: 13,
+                                    weight: '500',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#4a5568',
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 58, 95, 0.9)',
+                            padding: 12,
+                            titleFont: {
+                                size: 14,
+                                weight: '600',
+                                family: "'Segoe UI', sans-serif"
+                            },
+                            bodyFont: {
+                                size: 13,
+                                family: "'Segoe UI', sans-serif"
+                            },
+                            callbacks: {
+                                title: function(context) {
+                                    return context[0].dataset.label || '';
+                                },
+                                label: function(context) {
+                                    const value = Number(context.parsed.r) || 0;
+                                    const axisLabel = context.label || '';
+                                    return `${axisLabel}: ${value.toFixed(1)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Sayfa yüklendiğinde veriyi yükle
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadRiskBilesenleri);
+        } else {
+            loadRiskBilesenleri();
+        }
+    </script>
+</body>
+</html>

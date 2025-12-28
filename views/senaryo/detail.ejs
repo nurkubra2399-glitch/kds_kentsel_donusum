@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= senaryo.senaryo_tipi %></h1>
+            <div class="action-buttons">
+                <a href="/senaryolar/<%= senaryo.senaryo_id %>/edit" class="btn btn-warning">Düzenle</a>
+                <a href="/senaryolar" class="btn btn-primary">Geri Dön</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Senaryo Bilgileri</div>
+            <div class="card-body">
+                <table class="table">
+                    <tr>
+                        <th width="200">Senaryo Tipi</th>
+                        <td><%= senaryo.senaryo_tipi %></td>
+                    </tr>
+                    <tr>
+                        <th>Bölge</th>
+                        <td><%= bolge ? bolge.bolgeler_ad + ' (' + bolge.il + ', ' + bolge.ilce + ')' : '-' %></td>
+                    </tr>
+                    <tr>
+                        <th>Öneri Skoru</th>
+                        <td>
+                            <span class="badge badge-<%= senaryo.oneri_skoru >= 70 ? 'success' : senaryo.oneri_skoru >= 50 ? 'warning' : 'danger' %>">
+                                <%= senaryo.oneri_skoru || 0 %>
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Açıklama</th>
+                        <td><%= senaryo.aciklama || '-' %></td>
+                    </tr>
+                    <tr>
+                        <th>Oluşturulma Tarihi</th>
+                        <td><%= new Date(senaryo.created_at).toLocaleString('tr-TR') %></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

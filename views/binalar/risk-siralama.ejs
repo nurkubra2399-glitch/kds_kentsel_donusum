@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= title %></h1>
+            <div class="d-flex gap-2">
+                <a href="/binalar/risk-siralama?order=<%= order === 'DESC' ? 'ASC' : 'DESC' %>" class="btn btn-warning">
+                    <%= order === 'DESC' ? 'Düşükten Yükseğe' : 'Yüksekten Düşüğe' %>
+                </a>
+                <a href="/binalar" class="btn btn-primary">Tüm Binalar</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Bina ID</th>
+                            <th>Bölge</th>
+                            <th>Ada/Parsel</th>
+                            <th>Acil Durum</th>
+                            <th>Yapısal Risk</th>
+                            <th>Zemin Risk</th>
+                            <th>Nüfus Risk</th>
+                            <th>Sosyal Risk</th>
+                            <th>Toplam Risk</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (binalar && binalar.length > 0) { %>
+                            <% binalar.forEach(bina => { %>
+                                <tr>
+                                    <td>
+                                        <strong>#<%= bina.bina_id %></strong>
+                                        <br>
+                                        <small style="color: #666;">📍 <%= bina.bolgeler_ad || '-' %></small>
+                                    </td>
+                                    <td><%= bina.bolgeler_ad || '-' %></td>
+                                    <td><%= bina.ada_no %>/<%= bina.parsel_no %></td>
+                                    <td>
+                                        <span class="badge badge-<%= bina.acil_durum_onceligi === 'Yüksek' ? 'danger' : bina.acil_durum_onceligi === 'Orta' ? 'warning' : 'success' %>">
+                                            <%= bina.acil_durum_onceligi %>
+                                        </span>
+                                    </td>
+                                    <td><%= bina.yapisal_risk || '-' %></td>
+                                    <td><%= bina.zemin_risk || '-' %></td>
+                                    <td><%= bina.nufus_risk || '-' %></td>
+                                    <td><%= bina.sosyal_risk || '-' %></td>
+                                    <td>
+                                        <strong><%= bina.toplam_risk || '-' %></strong>
+                                    </td>
+                                    <td>
+                                        <a href="/binalar/<%= bina.bina_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="10" class="text-center">Risk puanı olan bina bulunamadı</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

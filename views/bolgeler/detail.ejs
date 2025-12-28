@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= bolge.bolgeler_ad %></h1>
+            <div class="action-buttons">
+                <a href="/bolgeler/<%= bolge.bolgeler_id %>/edit" class="btn btn-warning">Düzenle</a>
+                <a href="/bolgeler" class="btn btn-primary">Geri Dön</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Bölge Bilgileri</div>
+            <div class="card-body">
+                <table class="table">
+                    <tr>
+                        <th width="200">Bölge Adı</th>
+                        <td><%= bolge.bolgeler_ad %></td>
+                    </tr>
+                    <tr>
+                        <th>İl</th>
+                        <td><%= bolge.il %></td>
+                    </tr>
+                    <tr>
+                        <th>İlçe</th>
+                        <td><%= bolge.ilce %></td>
+                    </tr>
+                    <tr>
+                        <th>Nüfus</th>
+                        <td><%= bolge.nufus || 0 %></td>
+                    </tr>
+                    <tr>
+                        <th>Toplam Bina Sayısı</th>
+                        <td><%= bolge.toplam_bina_sayisi || 0 %></td>
+                    </tr>
+                    <tr>
+                        <th>Ortalama Risk Skoru</th>
+                        <td><%= bolge.ortalama_risk_skoru || 0 %></td>
+                    </tr>
+                    <% if (bolge.nufus_id) { %>
+                        <tr>
+                            <th colspan="2" style="background-color: #f8f9fa;">Nüfus İstatistikleri</th>
+                        </tr>
+                        <tr>
+                            <th>Toplam Nüfus</th>
+                            <td><%= bolge.toplam_nufus || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Yaş Ortalaması</th>
+                            <td><%= bolge.yas_ortalamasi || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Nüfus Yoğunluğu</th>
+                            <td><%= bolge.nufus_yogunlugu || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Hane Sayısı</th>
+                            <td><%= bolge.hane_sayisi || 0 %></td>
+                        </tr>
+                    <% } %>
+                    <% if (bolge.zemin_id) { %>
+                        <tr>
+                            <th colspan="2" style="background-color: #f8f9fa;">Zemin Etüdü</th>
+                        </tr>
+                        <tr>
+                            <th>Zemin Tipi</th>
+                            <td><%= bolge.zemin_tipi || '-' %></td>
+                        </tr>
+                        <tr>
+                            <th>Sıvılaşma Riski</th>
+                            <td><%= bolge.sivilasma_riski || '-' %></td>
+                        </tr>
+                        <tr>
+                            <th>Zemin Sınıfı</th>
+                            <td><%= bolge.zemin_sinifi || '-' %></td>
+                        </tr>
+                        <tr>
+                            <th>Deprem Tehlike Katsayısı</th>
+                            <td><%= bolge.deprem_tehlike_katsayisi || 0 %></td>
+                        </tr>
+                    <% } %>
+                </table>
+            </div>
+        </div>
+
+        <% if (parseller && parseller.length > 0) { %>
+            <div class="card">
+                <div class="card-header">Parseller (<%= parseller.length %>)</div>
+                <div class="card-body">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Ada No</th>
+                                <th>Parsel No</th>
+                                <th>Yüzölçümü (m²)</th>
+                                <th>İmar Durumu</th>
+                                <th>İşlemler</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% parseller.forEach(parsel => { %>
+                                <tr>
+                                    <td><%= parsel.ada_no %></td>
+                                    <td><%= parsel.parsel_no %></td>
+                                    <td><%= parsel.yuzolcumu_m2 %></td>
+                                    <td><%= parsel.imar_durumu || '-' %></td>
+                                    <td>
+                                        <a href="/parseller/<%= parsel.parsel_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } %>
+
+        <% if (senaryolar && senaryolar.length > 0) { %>
+            <div class="card">
+                <div class="card-header">Senaryolar (<%= senaryolar.length %>)</div>
+                <div class="card-body">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Senaryo Tipi</th>
+                                <th>Açıklama</th>
+                                <th>Öneri Skoru</th>
+                                <th>İşlemler</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% senaryolar.forEach(senaryo => { %>
+                                <tr>
+                                    <td><%= senaryo.senaryo_tipi %></td>
+                                    <td><%= senaryo.aciklama ? (senaryo.aciklama.length > 50 ? senaryo.aciklama.substring(0, 50) + '...' : senaryo.aciklama) : '-' %></td>
+                                    <td><%= senaryo.oneri_skoru || 0 %></td>
+                                    <td>
+                                        <a href="/senaryolar/<%= senaryo.senaryo_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/forms.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="card">
+            <div class="card-header">Yeni Bina Bilgileri</div>
+            <div class="card-body">
+                <form method="POST" action="/binalar/create">
+                    <div class="form-group">
+                        <label class="form-label" for="parsel_id">Parsel *</label>
+                        <select class="form-select" id="parsel_id" name="parsel_id" required>
+                            <option value="">Parsel Seçin</option>
+                            <% parseller.forEach(parsel => { %>
+                                <option value="<%= parsel.parsel_id %>" 
+                                        <%= typeof data !== 'undefined' && data.parsel_id == parsel.parsel_id ? 'selected' : '' %>>
+                                    <%= parsel.ada_no %>/<%= parsel.parsel_no %> - <%= parsel.yuzolcumu_m2 %> m²
+                                </option>
+                            <% }) %>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="bina_yapim_yili">Yapım Yılı *</label>
+                        <input type="number" class="form-control" id="bina_yapim_yili" name="bina_yapim_yili" 
+                               value="<%= typeof data !== 'undefined' ? data.bina_yapim_yili : new Date().getFullYear() %>" 
+                               min="1900" max="<%= new Date().getFullYear() %>" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="bina_yasi">Bina Yaşı</label>
+                        <input type="number" class="form-control" id="bina_yasi" name="bina_yasi" 
+                               value="<%= typeof data !== 'undefined' ? data.bina_yasi : '0' %>" min="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="acil_durum_onceligi">Acil Durum Önceliği</label>
+                        <select class="form-select" id="acil_durum_onceligi" name="acil_durum_onceligi">
+                            <option value="Düşük" <%= typeof data !== 'undefined' && data.acil_durum_onceligi === 'Düşük' ? 'selected' : '' %>>Düşük</option>
+                            <option value="Orta" <%= typeof data !== 'undefined' && data.acil_durum_onceligi === 'Orta' ? 'selected' : 'selected' %>>Orta</option>
+                            <option value="Yüksek" <%= typeof data !== 'undefined' && data.acil_durum_onceligi === 'Yüksek' ? 'selected' : '' %>>Yüksek</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="kat_sayisi">Kat Sayısı *</label>
+                        <input type="number" class="form-control" id="kat_sayisi" name="kat_sayisi" 
+                               value="<%= typeof data !== 'undefined' ? data.kat_sayisi : '1' %>" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="daire_sayisi">Daire Sayısı *</label>
+                        <input type="number" class="form-control" id="daire_sayisi" name="daire_sayisi" 
+                               value="<%= typeof data !== 'undefined' ? data.daire_sayisi : '1' %>" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="yapi_tipi">Yapı Tipi</label>
+                        <input type="text" class="form-control" id="yapi_tipi" name="yapi_tipi" 
+                               value="<%= typeof data !== 'undefined' ? data.yapi_tipi : '' %>" 
+                               placeholder="Örn: Betonarme, Yığma, vb.">
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Kaydet</button>
+                        <a href="/binalar" class="btn btn-primary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

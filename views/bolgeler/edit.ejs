@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/forms.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="card">
+            <div class="card-header">Bölge Bilgilerini Düzenle</div>
+            <div class="card-body">
+                <form method="POST" action="/bolgeler/<%= bolge.bolgeler_id %>/edit">
+                    <div class="form-group">
+                        <label class="form-label" for="bolgeler_ad">Bölge Adı *</label>
+                        <input type="text" class="form-control" id="bolgeler_ad" name="bolgeler_ad" 
+                               value="<%= bolge.bolgeler_ad %>" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="il">İl *</label>
+                        <input type="text" class="form-control" id="il" name="il" 
+                               value="<%= bolge.il %>" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="ilce">İlçe *</label>
+                        <input type="text" class="form-control" id="ilce" name="ilce" 
+                               value="<%= bolge.ilce %>" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="nufus">Nüfus</label>
+                        <input type="number" class="form-control" id="nufus" name="nufus" 
+                               value="<%= bolge.nufus || 0 %>" min="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="toplam_bina_sayisi">Toplam Bina Sayısı</label>
+                        <input type="number" class="form-control" id="toplam_bina_sayisi" name="toplam_bina_sayisi" 
+                               value="<%= bolge.toplam_bina_sayisi || 0 %>" min="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="ortalama_risk_skoru">Ortalama Risk Skoru</label>
+                        <input type="number" step="0.01" class="form-control" id="ortalama_risk_skoru" name="ortalama_risk_skoru" 
+                               value="<%= bolge.ortalama_risk_skoru || 0.00 %>" min="0" max="100">
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Güncelle</button>
+                        <a href="/bolgeler/<%= bolge.bolgeler_id %>" class="btn btn-primary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

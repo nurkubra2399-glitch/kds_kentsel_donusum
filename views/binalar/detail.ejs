@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title">Bina Detayı #<%= bina.bina_id %></h1>
+            <div class="action-buttons">
+                <a href="/binalar/<%= bina.bina_id %>/edit" class="btn btn-warning">Düzenle</a>
+                <a href="/binalar" class="btn btn-primary">Geri Dön</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Bina Bilgileri</div>
+            <div class="card-body">
+                <table class="table">
+                    <tr>
+                        <th width="200">Bina ID</th>
+                        <td><%= bina.bina_id %></td>
+                    </tr>
+                    <tr>
+                        <th>Bölge</th>
+                        <td><%= bina.bolgeler_ad || '-' %> (<%= bina.il %>, <%= bina.ilce %>)</td>
+                    </tr>
+                    <tr>
+                        <th>Ada/Parsel</th>
+                        <td><%= bina.ada_no %>/<%= bina.parsel_no %></td>
+                    </tr>
+                    <tr>
+                        <th>Yapım Yılı</th>
+                        <td><%= bina.bina_yapim_yili %></td>
+                    </tr>
+                    <tr>
+                        <th>Bina Yaşı</th>
+                        <td><%= bina.bina_yasi %></td>
+                    </tr>
+                    <tr>
+                        <th>Kat Sayısı</th>
+                        <td><%= bina.kat_sayisi %></td>
+                    </tr>
+                    <tr>
+                        <th>Daire Sayısı</th>
+                        <td><%= bina.daire_sayisi %></td>
+                    </tr>
+                    <tr>
+                        <th>Yapı Tipi</th>
+                        <td><%= bina.yapi_tipi || '-' %></td>
+                    </tr>
+                    <tr>
+                        <th>Acil Durum Önceliği</th>
+                        <td>
+                            <span class="badge badge-<%= bina.acil_durum_onceligi === 'Yüksek' ? 'danger' : bina.acil_durum_onceligi === 'Orta' ? 'warning' : 'success' %>">
+                                <%= bina.acil_durum_onceligi %>
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <% if (risk) { %>
+            <div class="card">
+                <div class="card-header">Risk Puanları</div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th width="200">Yapısal Risk</th>
+                            <td><%= risk.yapisal_risk || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Zemin Risk</th>
+                            <td><%= risk.zemin_risk || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Nüfus Risk</th>
+                            <td><%= risk.nufus_risk || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th>Sosyal Risk</th>
+                            <td><%= risk.sosyal_risk || 0 %></td>
+                        </tr>
+                        <tr>
+                            <th><strong>Toplam Risk</strong></th>
+                            <td><strong><%= risk.toplam_risk || 0 %></strong></td>
+                        </tr>
+                    </table>
+                    <div class="mt-3">
+                        <a href="/risk/create?bina_id=<%= bina.bina_id %>" class="btn btn-warning">Risk Puanını Güncelle</a>
+                    </div>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="card">
+                <div class="card-header">Risk Puanları</div>
+                <div class="card-body">
+                    <p>Bu bina için risk puanı henüz eklenmemiş.</p>
+                    <a href="/risk/create?bina_id=<%= bina.bina_id %>" class="btn btn-success">Risk Puanı Ekle</a>
+                </div>
+            </div>
+        <% } %>
+
+        <% if (maliyet) { %>
+            <div class="card">
+                <div class="card-header">Maliyetler</div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th width="200">Yıkım Maliyeti</th>
+                            <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(maliyet.yikim_maliyeti || 0) %></td>
+                        </tr>
+                        <tr>
+                            <th>İnşaat Maliyeti</th>
+                            <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(maliyet.insaat_maliyeti || 0) %></td>
+                        </tr>
+                        <tr>
+                            <th>Taşıma Maliyeti</th>
+                            <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(maliyet.tasima_maliyeti || 0) %></td>
+                        </tr>
+                        <tr>
+                            <th><strong>Toplam Maliyet</strong></th>
+                            <td><strong><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(maliyet.toplam_maliyet || 0) %></strong></td>
+                        </tr>
+                    </table>
+                    <div class="mt-3">
+                        <a href="/maliyet/create?bina_id=<%= bina.bina_id %>" class="btn btn-warning">Maliyeti Güncelle</a>
+                    </div>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="card">
+                <div class="card-header">Maliyetler</div>
+                <div class="card-body">
+                    <p>Bu bina için maliyet bilgisi henüz eklenmemiş.</p>
+                    <a href="/maliyet/create?bina_id=<%= bina.bina_id %>" class="btn btn-success">Maliyet Ekle</a>
+                </div>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

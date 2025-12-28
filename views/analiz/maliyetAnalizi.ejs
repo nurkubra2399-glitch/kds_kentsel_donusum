@@ -1,0 +1,441 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <% if (typeof selectedBinaId !== 'undefined' && selectedBinaId) { %>
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="font-size: 28px;">🏢</div>
+                    <div>
+                        <div style="font-size: 14px; opacity: 0.9; margin-bottom: 4px;">Seçili Bina</div>
+                        <div style="font-size: 22px; font-weight: 600;">Bina ID: <strong>#<%= selectedBinaId %></strong></div>
+                        <% if (typeof selectedBinaMaliyet !== 'undefined' && selectedBinaMaliyet) { %>
+                        <div style="font-size: 13px; opacity: 0.85; margin-top: 4px;">📍 <%= selectedBinaMaliyet.bolgeler_ad || 'Bilinmeyen Bölge' %></div>
+                        <% } %>
+                    </div>
+                </div>
+                <a href="/analiz/maliyet" style="color: white; text-decoration: none; padding: 8px 16px; background: rgba(255, 255, 255, 0.2); border-radius: 6px; font-size: 14px; transition: background 0.3s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.3)'" onmouseout="this.style.background='rgba(255, 255, 255, 0.2)'">✕ Kapat</a>
+            </div>
+            <% if (typeof selectedBinaMaliyet !== 'undefined' && selectedBinaMaliyet) { %>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.2);">
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 0.75rem; border-radius: 6px;">
+                    <div style="font-size: 12px; opacity: 0.9; margin-bottom: 4px;">Yıkım Maliyeti</div>
+                    <div style="font-size: 16px; font-weight: 600;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(selectedBinaMaliyet.yikim_maliyeti || 0) %></div>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 0.75rem; border-radius: 6px;">
+                    <div style="font-size: 12px; opacity: 0.9; margin-bottom: 4px;">İnşaat Maliyeti</div>
+                    <div style="font-size: 16px; font-weight: 600;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(selectedBinaMaliyet.insaat_maliyeti || 0) %></div>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 0.75rem; border-radius: 6px;">
+                    <div style="font-size: 12px; opacity: 0.9; margin-bottom: 4px;">Taşıma Maliyeti</div>
+                    <div style="font-size: 16px; font-weight: 600;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(selectedBinaMaliyet.tasima_maliyeti || 0) %></div>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.2); padding: 0.75rem; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.3);">
+                    <div style="font-size: 12px; opacity: 0.9; margin-bottom: 4px;">Toplam Maliyet</div>
+                    <div style="font-size: 18px; font-weight: 700;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(selectedBinaMaliyet.toplam_maliyet || 0) %></div>
+                </div>
+            </div>
+            <% } else { %>
+            <div style="background: rgba(255, 255, 255, 0.1); padding: 1rem; border-radius: 6px; text-align: center; margin-top: 1rem;">
+                <div style="font-size: 14px; opacity: 0.9;">Bu bina için maliyet bilgisi bulunmamaktadır.</div>
+            </div>
+            <% } %>
+        </div>
+        <% } %>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3><%= typeof stats !== 'undefined' ? new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(stats.toplam_maliyet || 0) : '₺0' %></h3>
+                <p>Toplam Maliyet</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof stats !== 'undefined' ? new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(stats.toplam_yikim || 0) : '₺0' %></h3>
+                <p>Toplam Yıkım</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof stats !== 'undefined' ? new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(stats.toplam_insaat || 0) : '₺0' %></h3>
+                <p>Toplam İnşaat</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof stats !== 'undefined' ? (stats.bina_sayisi || 0) : 0 %></h3>
+                <p>Toplam Bina</p>
+            </div>
+        </div>
+
+        <!-- Grafik 1: Genel Maliyet Dağılımı -->
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 600;">Genel Maliyet Dağılımı</h3>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 400px; margin-bottom: 1rem;">
+                    <canvas id="genelMaliyetDagilimiChart"></canvas>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 6px; border-left: 4px solid #007bff;">
+                    <strong>Karar Desteği:</strong> Bu grafik, toplam bütçenin hangi maliyet kalemlerinde yoğunlaştığını gösterir. 
+                    Eğer yıkım maliyeti yüksekse, mevcut yapıların durumu kritiktir. İnşaat maliyeti yüksekse, yeni yapıların 
+                    maliyeti artacaktır. Taşıma maliyeti yüksekse, geçici konut ihtiyacı fazladır.
+                </div>
+            </div>
+        </div>
+
+        <!-- Grafik 2: Bölge Bazlı Ortalama Maliyet Karşılaştırması -->
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 600;">Bölge Bazlı Ortalama Maliyet Karşılaştırması</h3>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 400px; margin-bottom: 1rem;">
+                    <canvas id="bolgeMaliyetChart"></canvas>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 6px; border-left: 4px solid #28a745;">
+                    <strong>Karar Desteği:</strong> Bu grafik, bölgeler arası dönüşüm maliyetlerini karşılaştırır. 
+                    Düşük ortalama maliyetli bölgeler, bütçe optimizasyonu için öncelikli olabilir. Yüksek maliyetli bölgeler 
+                    için kademeli dönüşüm veya alternatif stratejiler değerlendirilmelidir.
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 2rem;" id="maliyetListesiCard">
+            <div class="card-header">Maliyet Listesi</div>
+            <div class="card-body" style="max-height: 600px; overflow-y: auto;" id="maliyetListesiContainer">
+                <table class="table" id="maliyetListesiTable">
+                    <thead style="position: sticky; top: 0; background: white; z-index: 10;">
+                        <tr>
+                            <th>Bina ID</th>
+                            <th>Bölge</th>
+                            <th>Yıkım Maliyeti</th>
+                            <th>İnşaat Maliyeti</th>
+                            <th>Taşıma Maliyeti</th>
+                            <th>Toplam Maliyet</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="maliyetListesiTbody">
+                        <% if (typeof maliyetDetaylari !== 'undefined' && maliyetDetaylari && maliyetDetaylari.length > 0) { %>
+                            <% maliyetDetaylari.forEach(maliyet => { %>
+                                <% const isSelected = typeof selectedBinaId !== 'undefined' && selectedBinaId && parseInt(selectedBinaId) === maliyet.bina_id; %>
+                                <tr data-bina-id="<%= maliyet.bina_id %>" id="bina-<%= maliyet.bina_id %>" <%= isSelected ? 'class="highlight-row" style="background-color: #fff3cd; border-left: 4px solid #ffc107;"' : '' %>>
+                                    <td>
+                                        <strong>#<%= maliyet.bina_id %></strong>
+                                        <br>
+                                        <small style="color: #666;">📍 <%= maliyet.bolgeler_ad || '-' %></small>
+                                    </td>
+                                    <td><%= maliyet.bolgeler_ad || '-' %></td>
+                                    <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(maliyet.yikim_maliyeti || 0) %></td>
+                                    <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(maliyet.insaat_maliyeti || 0) %></td>
+                                    <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(maliyet.tasima_maliyeti || 0) %></td>
+                                    <td><strong><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(maliyet.toplam_maliyet || 0) %></strong></td>
+                                    <td>
+                                        <a href="/binalar/<%= maliyet.bina_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="7" class="text-center">Maliyet bilgisi bulunamadı</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+
+    <script>
+        // Sayfa yüklendiğinde seçili binayı scroll et - EN BASIT VE KESIN ÇÖZÜM
+        <% if (typeof selectedBinaId !== 'undefined' && selectedBinaId) { %>
+        (function() {
+            const binaId = <%= selectedBinaId %>;
+            let attempts = 0;
+            const maxAttempts = 15;
+            
+            function findAndScroll() {
+                attempts++;
+                console.log(`[Scroll] Deneme ${attempts} - Bina ID: ${binaId}`);
+                
+                const row = document.getElementById(`bina-${binaId}`);
+                const container = document.getElementById('maliyetListesiContainer');
+                const card = document.getElementById('maliyetListesiCard');
+                
+                if (row && container && card) {
+                    console.log('[Scroll] ✅ Tüm elementler bulundu!');
+                    
+                    // 1. Sayfayı tabloya scroll et
+                    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    
+                    // 2. Container içinde satıra scroll et
+                    setTimeout(() => {
+                        const rowTop = row.offsetTop;
+                        const containerHeight = container.clientHeight;
+                        const rowHeight = row.offsetHeight;
+                        const scrollPos = rowTop - (containerHeight / 2) + (rowHeight / 2);
+                        
+                        container.scrollTop = Math.max(0, scrollPos);
+                        console.log('[Scroll] ✅ Scroll tamamlandı, pozisyon:', scrollPos);
+                        
+                        // Highlight
+                        row.style.backgroundColor = '#fff3cd';
+                        row.style.boxShadow = '0 0 20px rgba(255, 193, 7, 0.8)';
+                        
+                        setTimeout(() => {
+                            row.style.backgroundColor = '';
+                            row.style.boxShadow = '';
+                        }, 5000);
+                    }, 1000);
+                    
+                    return true; // Başarılı
+                } else {
+                    console.warn('[Scroll] Elementler bulunamadı:', {
+                        row: !!row,
+                        container: !!container,
+                        card: !!card
+                    });
+                    
+                    if (attempts < maxAttempts) {
+                        setTimeout(findAndScroll, 200);
+                    }
+                    return false;
+                }
+            }
+            
+            // Hemen dene
+            if (document.readyState === 'complete') {
+                findAndScroll();
+            } else {
+                document.addEventListener('DOMContentLoaded', findAndScroll);
+                window.addEventListener('load', function() {
+                    setTimeout(findAndScroll, 300);
+                });
+            }
+        })();
+        <% } %>
+        
+        // Chart.js yüklenene kadar bekle
+        function waitForChart(callback) {
+            if (typeof Chart !== 'undefined') {
+                callback();
+            } else {
+                setTimeout(() => waitForChart(callback), 100);
+            }
+        }
+
+        // Grafik 1: Genel Maliyet Dağılımı (Donut Chart)
+        function initGenelMaliyetDagilimiChart() {
+            const ctx = document.getElementById('genelMaliyetDagilimiChart');
+            if (!ctx) return;
+
+            const genelMaliyetData = <%- typeof genelMaliyetDagilimi !== 'undefined' ? JSON.stringify(genelMaliyetDagilimi) : JSON.stringify({ yikim: 0, insaat: 0, tasima: 0 }) %>;
+            
+            const toplam = genelMaliyetData.yikim + genelMaliyetData.insaat + genelMaliyetData.tasima;
+            
+            if (toplam === 0) {
+                ctx.parentElement.innerHTML = '<p style="text-align: center; color: #999; padding: 2rem;">Bu analiz için yeterli veri bulunmamaktadır</p>';
+                return;
+            }
+
+            const yikimYuzde = ((genelMaliyetData.yikim / toplam) * 100).toFixed(1);
+            const insaatYuzde = ((genelMaliyetData.insaat / toplam) * 100).toFixed(1);
+            const tasimaYuzde = ((genelMaliyetData.tasima / toplam) * 100).toFixed(1);
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: [
+                        `Yıkım Maliyeti (${yikimYuzde}%)`,
+                        `İnşaat Maliyeti (${insaatYuzde}%)`,
+                        `Taşıma Maliyeti (${tasimaYuzde}%)`
+                    ],
+                    datasets: [{
+                        data: [
+                            genelMaliyetData.yikim,
+                            genelMaliyetData.insaat,
+                            genelMaliyetData.tasima
+                        ],
+                        backgroundColor: [
+                            'rgba(220, 53, 69, 0.8)',
+                            'rgba(0, 123, 255, 0.8)',
+                            'rgba(40, 167, 69, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(220, 53, 69, 1)',
+                            'rgba(0, 123, 255, 1)',
+                            'rgba(40, 167, 69, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                font: {
+                                    size: 12,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = Number(context.parsed) || 0;
+                                    const formatted = new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0, 
+                                        maximumFractionDigits: 0 
+                                    }).format(value);
+                                    const yuzde = ((value / toplam) * 100).toFixed(1);
+                                    return `${label.split(' (')[0]}: ${formatted} (${yuzde}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Grafik 2: Bölge Bazlı Ortalama Maliyet Karşılaştırması (Bar Chart)
+        function initBolgeMaliyetChart() {
+            const ctx = document.getElementById('bolgeMaliyetChart');
+            if (!ctx) return;
+
+            const bolgeMaliyetData = <%- typeof bolgeMaliyetData !== 'undefined' ? JSON.stringify(bolgeMaliyetData) : JSON.stringify([]) %>;
+            
+            if (!bolgeMaliyetData || bolgeMaliyetData.length === 0) {
+                ctx.parentElement.innerHTML = '<p style="text-align: center; color: #999; padding: 2rem;">Bu analiz için yeterli veri bulunmamaktadır</p>';
+                return;
+            }
+
+            const labels = bolgeMaliyetData.map(b => b.bolge_adi || '-');
+            const values = bolgeMaliyetData.map(b => Number(b.ortalama_maliyet) || 0);
+
+            // Renk skalası: düşük maliyet = yeşil, yüksek maliyet = kırmızı
+            const maxMaliyet = Math.max(...values);
+            const minMaliyet = Math.min(...values);
+            const colors = values.map(v => {
+                if (maxMaliyet === minMaliyet) return 'rgba(0, 123, 255, 0.8)';
+                const ratio = (v - minMaliyet) / (maxMaliyet - minMaliyet);
+                const red = Math.round(220 * ratio);
+                const green = Math.round(220 * (1 - ratio));
+                return `rgba(${red}, ${green}, 69, 0.8)`;
+            });
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Ortalama Toplam Maliyet',
+                        data: values,
+                        backgroundColor: colors,
+                        borderColor: colors.map(c => c.replace('0.8', '1')),
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = Number(context.parsed.y) || 0;
+                                    const formatted = new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0, 
+                                        maximumFractionDigits: 0 
+                                    }).format(value);
+                                    const bolge = bolgeMaliyetData[context.dataIndex];
+                                    const binaSayisi = bolge ? bolge.bina_sayisi : 0;
+                                    return `Ortalama Maliyet: ${formatted} (${binaSayisi} bina)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0, 
+                                        maximumFractionDigits: 0 
+                                    }).format(value);
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: 'Ortalama Toplam Maliyet (₺)',
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Bölgeler',
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                }
+                            },
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Sayfa yüklendiğinde grafikleri başlat
+        waitForChart(() => {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => {
+                    setTimeout(() => {
+                        initGenelMaliyetDagilimiChart();
+                        initBolgeMaliyetChart();
+                    }, 200);
+                });
+            } else {
+                setTimeout(() => {
+                    initGenelMaliyetDagilimiChart();
+                    initBolgeMaliyetChart();
+                }, 200);
+            }
+        });
+    </script>
+</body>
+</html>
+

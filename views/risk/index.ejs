@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= title %></h1>
+            <a href="/risk/create" class="btn btn-success">Yeni Risk Puanı Ekle</a>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Bina ID</th>
+                            <th>Bölge</th>
+                            <th>Ada/Parsel</th>
+                            <th>Yapısal Risk</th>
+                            <th>Zemin Risk</th>
+                            <th>Nüfus Risk</th>
+                            <th>Sosyal Risk</th>
+                            <th>Toplam Risk</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (riskler && riskler.length > 0) { %>
+                            <% riskler.forEach(risk => { %>
+                                <tr>
+                                    <td><strong>#<%= risk.bina_id %></strong></td>
+                                    <td><%= risk.bolgeler_ad || '-' %></td>
+                                    <td><%= risk.ada_no || '-' %>/<%= risk.parsel_no || '-' %></td>
+                                    <td><%= risk.yapisal_risk || 0 %></td>
+                                    <td><%= risk.zemin_risk || 0 %></td>
+                                    <td><%= risk.nufus_risk || 0 %></td>
+                                    <td><%= risk.sosyal_risk || 0 %></td>
+                                    <td>
+                                        <strong class="<%= risk.toplam_risk >= 8 ? 'text-danger' : risk.toplam_risk >= 5 ? 'text-warning' : 'text-success' %>">
+                                            <%= risk.toplam_risk || 0 %>
+                                        </strong>
+                                    </td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            <a href="/risk/<%= risk.risk_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                            <a href="/binalar/<%= risk.bina_id %>" class="btn btn-sm btn-info">Bina Detay</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="9" class="text-center">Risk puanı bulunamadı. <a href="/risk/create">İlk risk puanını ekleyin</a></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+    <%- include('../partials/scripts') %>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

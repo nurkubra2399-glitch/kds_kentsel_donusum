@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= title %></h1>
+            <a href="/parseller/create" class="btn btn-success">Yeni Parsel Ekle</a>
+        </div>
+
+        <!-- Parsel Öncelik Sıralaması Grafiği -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-body">
+                <h2 style="font-size: 1.25rem; font-weight: 600; color: #1e3a5f; margin-bottom: 1rem;">
+                    Parsel Öncelik Sıralaması
+                </h2>
+                
+                <div id="parselOncelikLoading" style="text-align: center; padding: 2rem; color: #64748b;">
+                    Grafik yükleniyor...
+                </div>
+                
+                <div id="parselOncelikError" style="display: none; text-align: center; padding: 2rem; color: #dc3545;">
+                    Veri yüklenirken hata oluştu.
+                </div>
+                
+                <div id="parselOncelikContainer" style="position: relative; height: 600px; margin-bottom: 1rem; display: none;">
+                    <canvas id="parselOncelikChart"></canvas>
+                </div>
+                
+                <p style="color: #64748b; font-size: 0.875rem; margin-top: 1rem; font-style: italic; border-top: 1px solid #e2e8f0; padding-top: 1rem;">
+                    Bu grafik, aynı mahallede dönüşüme hangi parsellerden başlanması gerektiğini gösterir. Öncelik skoru, ortalama risk (%50), yüzölçümü (%30) ve dönüşüm potansiyeli (%20) faktörlerine göre hesaplanmaktadır.
+                </p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Bölge</th>
+                            <th>Ada/Parsel No</th>
+                            <th>Yüzölçümü (m²)</th>
+                            <th>İmar Durumu</th>
+                            <th>Dönüşüm Potansiyeli</th>
+                            <th>Ortalama Risk Skoru</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (parseller && parseller.length > 0) { %>
+                            <% parseller.forEach(parsel => { %>
+                                <tr>
+                                    <td><%= parsel.parsel_id %></td>
+                                    <td><strong><%= parsel.bolgeler_ad || '-' %></strong><br><small style="color: #666;"><%= parsel.il %>, <%= parsel.ilce %></small></td>
+                                    <td><%= parsel.ada_no %>/<%= parsel.parsel_no %></td>
+                                    <td><%= parseFloat(parsel.yuzolcumu_m2 || 0).toLocaleString('tr-TR') %></td>
+                                    <td>
+                                        <%
+                                            const imarDurumu = parsel.imar_durumu || '-';
+                                            let imarClass = 'secondary';
+                                            let imarIcon = '';
+                                            
+                                            if (imarDurumu.toLowerCase().includes('mesken') || imarDurumu.toLowerCase().includes('konut')) {
+                                                imarClass = 'success';
+                                                imarIcon = '🏠';
+                                            } else if (imarDurumu.toLowerCase().includes('ticari') || imarDurumu.toLowerCase().includes('işyeri')) {
+                                                imarClass = 'info';
+                                                imarIcon = '🏪';
+                                            } else if (imarDurumu.toLowerCase().includes('karma') || imarDurumu.toLowerCase().includes('karma')) {
+                                                imarClass = 'warning';
+                                                imarIcon = '🏢';
+                                            } else if (imarDurumu.toLowerCase().includes('sanayi') || imarDurumu.toLowerCase().includes('endüstri')) {
+                                                imarClass = 'danger';
+                                                imarIcon = '🏭';
+                                            }
+                                        %>
+                                        <span class="badge badge-<%= imarClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                            <%= imarIcon %> <%= imarDurumu %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <%
+                                            const potansiyel = parsel.donusum_potansiyeli;
+                                            let potansiyelClass = 'secondary';
+                                            let potansiyelText = 'Veri Yok';
+                                            
+                                            if (potansiyel === 'Yüksek') {
+                                                potansiyelClass = 'danger';
+                                                potansiyelText = 'Yüksek';
+                                            } else if (potansiyel === 'Orta') {
+                                                potansiyelClass = 'warning';
+                                                potansiyelText = 'Orta';
+                                            } else if (potansiyel === 'Düşük') {
+                                                potansiyelClass = 'success';
+                                                potansiyelText = 'Düşük';
+                                            }
+                                        %>
+                                        <span class="badge badge-<%= potansiyelClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                            <%= potansiyelText %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <%
+                                            const risk = parsel.ortalama_risk_skoru !== null && parsel.ortalama_risk_skoru !== undefined 
+                                                ? parseFloat(parsel.ortalama_risk_skoru) 
+                                                : null;
+                                            
+                                            if (risk === null) {
+                                                // Veri yok durumu
+                                        %>
+                                                <span class="badge badge-secondary" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                                    Veri Yok
+                                                </span>
+                                        <%
+                                            } else {
+                                                // Risk skoruna göre kategori belirle
+                                                let riskClass = 'success';
+                                                let riskLabel = 'Düşük';
+                                                
+                                                if (risk >= 70) {
+                                                    riskClass = 'danger';
+                                                    riskLabel = 'Yüksek';
+                                                } else if (risk >= 50) {
+                                                    riskClass = 'warning';
+                                                    riskLabel = 'Orta';
+                                                }
+                                        %>
+                                                <span class="badge badge-<%= riskClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                                    <%= riskLabel %> (<%= risk.toFixed(1) %>)
+                                                </span>
+                                        <%
+                                            }
+                                        %>
+                                    </td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            <a href="/parseller/<%= parsel.parsel_id %>" class="btn btn-sm btn-primary" title="Parsel detayları, önerilen senaryo ve maliyet bilgisi">Detay</a>
+                                            <a href="/parseller/<%= parsel.parsel_id %>/edit" class="btn btn-sm btn-warning">Düzenle</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="8" class="text-center">Parsel bulunamadı. <a href="/parseller/create">İlk parseli ekleyin</a></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        let parselOncelikChart = null;
+        
+        // Parsel öncelik sıralaması verilerini yükle
+        async function loadParselOncelik() {
+            const loadingEl = document.getElementById('parselOncelikLoading');
+            const errorEl = document.getElementById('parselOncelikError');
+            const containerEl = document.getElementById('parselOncelikContainer');
+            
+            try {
+                console.log('[Parsel Öncelik] Veri yükleniyor...');
+                const response = await fetch('/api/parseller/oncelik-skorlari');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('[Parsel Öncelik] API yanıtı:', data);
+                
+                // Yeni endpoint direkt array döndürüyor
+                if (Array.isArray(data) && data.length > 0) {
+                    loadingEl.style.display = 'none';
+                    errorEl.style.display = 'none';
+                    containerEl.style.display = 'block';
+                    initParselOncelikChart(data);
+                } else {
+                    loadingEl.style.display = 'none';
+                    errorEl.textContent = 'Parsel öncelik verisi bulunamadı.';
+                    errorEl.style.display = 'block';
+                    console.warn('[Parsel Öncelik] Veri bulunamadı:', data);
+                }
+            } catch (error) {
+                console.error('[Parsel Öncelik] Hata:', error);
+                loadingEl.style.display = 'none';
+                errorEl.textContent = `Veri yüklenirken hata oluştu: ${error.message}`;
+                errorEl.style.display = 'block';
+            }
+        }
+        
+        // Parsel Öncelik Sıralaması Grafiği
+        function initParselOncelikChart(data) {
+            const ctx = document.getElementById('parselOncelikChart');
+            if (!ctx) {
+                console.error('[Parsel Öncelik] Canvas elementi bulunamadı');
+                return;
+            }
+            
+            console.log('[Parsel Öncelik] Grafik oluşturuluyor, veri sayısı:', data.length);
+            
+            // En yüksek skorlu 20 parseli göster (veya tümü)
+            const gosterilecekParseller = data.slice(0, 20);
+            
+            // Verileri hazırla - yeni format: ada_parsel_no kullan
+            const labels = gosterilecekParseller.map(p => p.ada_parsel_no);
+            const skorlar = gosterilecekParseller.map(p => Number(p.oncelik_skoru) || 0);
+            
+            // Renk skalası - skora göre
+            const maxSkor = Math.max(...skorlar, 1);
+            const minSkor = Math.min(...skorlar, 0);
+            const skorRange = maxSkor - minSkor || 1;
+            
+            const backgroundColors = skorlar.map(skor => {
+                // 0-1 aralığına normalize et
+                const normalized = (skor - minSkor) / skorRange;
+                
+                // Yüksek skor = kırmızı, düşük skor = yeşil
+                if (normalized >= 0.7) {
+                    return 'rgba(220, 53, 69, 0.8)'; // Kırmızı - Yüksek öncelik
+                } else if (normalized >= 0.4) {
+                    return 'rgba(243, 156, 18, 0.8)'; // Turuncu - Orta-yüksek öncelik
+                } else if (normalized >= 0.2) {
+                    return 'rgba(44, 74, 122, 0.8)'; // Mavi - Orta öncelik
+                } else {
+                    return 'rgba(39, 174, 96, 0.8)'; // Yeşil - Düşük öncelik
+                }
+            });
+            
+            // Chart'ı oluştur veya güncelle
+            if (parselOncelikChart) {
+                parselOncelikChart.destroy();
+            }
+            
+            parselOncelikChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Öncelik Skoru',
+                        data: skorlar,
+                        backgroundColor: backgroundColors,
+                        borderColor: backgroundColors.map(c => c.replace('0.8', '1')),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // Yatay bar chart
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    onHover: function(event, elements) {
+                        event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function(context) {
+                                    const index = context[0].dataIndex;
+                                    const parsel = gosterilecekParseller[index];
+                                    return `${parsel.ada_parsel_no} - ${parsel.bolge_adi}`;
+                                },
+                                label: function(context) {
+                                    const index = context[0].dataIndex;
+                                    const parsel = gosterilecekParseller[index];
+                                    const skor = Number(context.parsed.x) || 0;
+                                    return [
+                                        `Öncelik Skoru: ${skor.toFixed(2)}`,
+                                        `Ortalama Risk: ${Number(parsel.ortalama_risk).toFixed(2)}`,
+                                        `Yüzölçümü: ${Number(parsel.yuzolcumu).toLocaleString('tr-TR')} m²`,
+                                        `Dönüşüm Potansiyeli: ${parsel.donusum_potansiyeli}`,
+                                        '',
+                                        '💡 Tıklayarak detayları görüntüleyin'
+                                    ];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Öncelik Skoru',
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#1e3a5f'
+                            },
+                            ticks: {
+                                font: {
+                                    size: 11,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#718096'
+                            },
+                            grid: {
+                                color: '#e2e8f0'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Parsel (Ada/Parsel No)',
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#1e3a5f'
+                            },
+                            ticks: {
+                                font: {
+                                    size: 11,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#4a5568'
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Chart'a onClick event'i ekle
+            ctx.onclick = function(event) {
+                const points = parselOncelikChart.getElementsAtEventForMode(event, 'nearest', { intersect: true }, true);
+                if (points.length > 0) {
+                    const firstPoint = points[0];
+                    const index = firstPoint.index;
+                    const parsel = gosterilecekParseller[index];
+                    showParselDetails(parsel);
+                }
+            };
+        }
+        
+        // Parsel detaylarını göster
+        function showParselDetails(parsel) {
+            // Modal veya alert ile detayları göster
+            const details = `
+                <div style="text-align: left; padding: 1rem;">
+                    <h3 style="margin-top: 0; color: #1e3a5f; font-size: 1.25rem;">
+                        📍 Parsel Detayları
+                    </h3>
+                    <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-top: 1rem;">
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Parsel:</strong> ${parsel.ada_parsel_no}
+                        </p>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Bölge:</strong> ${parsel.bolge_adi}
+                        </p>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Öncelik Skoru:</strong> 
+                            <span style="color: ${parsel.oncelik_skoru >= 50 ? '#dc3545' : parsel.oncelik_skoru >= 30 ? '#f39c12' : '#27ae60'}; font-weight: bold;">
+                                ${parsel.oncelik_skoru.toFixed(2)}
+                            </span>
+                        </p>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Ortalama Risk:</strong> 
+                            <span style="color: ${parsel.ortalama_risk >= 70 ? '#dc3545' : parsel.ortalama_risk >= 50 ? '#f39c12' : '#27ae60'};">
+                                ${parsel.ortalama_risk.toFixed(2)}
+                            </span>
+                        </p>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Yüzölçümü:</strong> ${Number(parsel.yuzolcumu).toLocaleString('tr-TR')} m²
+                        </p>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>Dönüşüm Potansiyeli:</strong> 
+                            <span style="color: ${parsel.donusum_potansiyeli === 'Yüksek' ? '#dc3545' : parsel.donusum_potansiyeli === 'Orta' ? '#f39c12' : '#27ae60'}; font-weight: bold;">
+                                ${parsel.donusum_potansiyeli}
+                            </span>
+                        </p>
+                    </div>
+                    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
+                        <a href="/parseller/${parsel.parsel_id}" 
+                           class="btn btn-primary" 
+                           style="text-decoration: none; display: inline-block; padding: 0.5rem 1rem; background: #1e3a5f; color: white; border-radius: 4px;">
+                            🔍 Detaylı Bilgi Görüntüle
+                        </a>
+                    </div>
+                </div>
+            `;
+            
+            // Basit bir modal oluştur
+            const modal = document.createElement('div');
+            modal.id = 'parselDetailsModal';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 10000;
+                animation: fadeIn 0.2s;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 0;
+                max-width: 500px;
+                width: 90%;
+                max-height: 90vh;
+                overflow-y: auto;
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                animation: slideUp 0.3s;
+            `;
+            
+            modalContent.innerHTML = details + `
+                <div style="text-align: right; padding: 1rem; border-top: 1px solid #e2e8f0;">
+                    <button onclick="document.getElementById('parselDetailsModal').remove()" 
+                            style="padding: 0.5rem 1.5rem; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                        Kapat
+                    </button>
+                </div>
+            `;
+            
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Modal dışına tıklandığında kapat
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+            
+            // ESC tuşu ile kapat
+            const escHandler = function(e) {
+                if (e.key === 'Escape') {
+                    modal.remove();
+                    document.removeEventListener('keydown', escHandler);
+                }
+            };
+            document.addEventListener('keydown', escHandler);
+        }
+        
+        // Chart.js yüklendiğinde ve sayfa hazır olduğunda veriyi yükle
+        function initChart() {
+            if (typeof Chart === 'undefined') {
+                console.error('[Parsel Öncelik] Chart.js yüklenmedi, tekrar deneniyor...');
+                setTimeout(initChart, 100);
+                return;
+            }
+            console.log('[Parsel Öncelik] Chart.js yüklendi, veri yükleniyor...');
+            loadParselOncelik();
+        }
+        
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initChart);
+        } else {
+            // Chart.js script'i async yüklenebilir, bu yüzden kısa bir gecikme ekle
+            setTimeout(initChart, 100);
+        }
+    </script>
+</body>
+</html>
+

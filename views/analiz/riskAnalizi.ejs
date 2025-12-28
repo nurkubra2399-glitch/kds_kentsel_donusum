@@ -1,0 +1,346 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3><%= typeof riskKategorileri !== 'undefined' ? (riskKategorileri.cok_yuksek || 0) : 0 %></h3>
+                <p>Çok Yüksek Risk (80+)</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof riskKategorileri !== 'undefined' ? (riskKategorileri.yuksek || 0) : 0 %></h3>
+                <p>Yüksek Risk (60-79)</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof riskKategorileri !== 'undefined' ? (riskKategorileri.orta || 0) : 0 %></h3>
+                <p>Orta Risk (40-59)</p>
+            </div>
+            <div class="stat-card">
+                <h3><%= typeof riskKategorileri !== 'undefined' ? (riskKategorileri.dusuk || 0) : 0 %></h3>
+                <p>Düşük Risk (0-39)</p>
+            </div>
+        </div>
+
+        <!-- Risk Bileşenleri Karşılaştırması Grafiği -->
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 600;">Risk Bileşenleri Karşılaştırması – En Yüksek Riskli Binalar</h3>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 400px; margin-bottom: 1rem;">
+                    <canvas id="riskBilesenleriChart"></canvas>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 6px; border-left: 4px solid #dc3545;">
+                    <strong>Açıklama:</strong> Bu grafik, çok yüksek riskli binalarda toplam riskin hangi bileşenlerden oluştuğunu göstermektedir. Yapısal veya zemin riskinin baskın olduğu binalar teknik dönüşüm gerektirirken, nüfus ve sosyal riskin baskın olduğu alanlarda sosyal destek ve planlama öncelikli olmalıdır.
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Risk Puanları Listesi</div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Bina ID</th>
+                            <th>Bölge</th>
+                            <th>Yapısal Risk</th>
+                            <th>Zemin Risk</th>
+                            <th>Nüfus Risk</th>
+                            <th>Sosyal Risk</th>
+                            <th>Toplam Risk</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (typeof riskDetaylari !== 'undefined' && riskDetaylari && riskDetaylari.length > 0) { %>
+                            <% riskDetaylari.forEach(risk => { %>
+                                <tr>
+                                    <td>
+                                        <strong>#<%= risk.bina_id %></strong>
+                                        <br>
+                                        <small style="color: #666;">📍 <%= risk.bolgeler_ad || '-' %></small>
+                                    </td>
+                                    <td><%= risk.bolgeler_ad || '-' %></td>
+                                    <td><%= risk.yapisal_risk || 0 %></td>
+                                    <td><%= risk.zemin_risk || 0 %></td>
+                                    <td><%= risk.nufus_risk || 0 %></td>
+                                    <td><%= risk.sosyal_risk || 0 %></td>
+                                    <td>
+                                        <strong><%= risk.toplam_risk || 0 %></strong>
+                                    </td>
+                                    <td>
+                                        <a href="/binalar/<%= risk.bina_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="8" class="text-center">Risk puanı bulunamadı</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+
+    <script>
+        // Sayfa yüklendiğinde grafiği başlat
+        window.addEventListener('load', function() {
+            console.log('[Risk Bileşenleri] Sayfa yüklendi, grafik başlatılıyor...');
+            
+            // Chart.js yüklenene kadar bekle (maksimum 5 saniye)
+            let attempts = 0;
+            const maxAttempts = 50;
+            
+            function waitForChart(callback) {
+                attempts++;
+                if (typeof Chart !== 'undefined') {
+                    console.log('[Risk Bileşenleri] Chart.js yüklendi');
+                    callback();
+                } else if (attempts < maxAttempts) {
+                    console.log('[Risk Bileşenleri] Chart.js bekleniyor... (deneme ' + attempts + '/' + maxAttempts + ')');
+                    setTimeout(() => waitForChart(callback), 100);
+                } else {
+                    console.error('[Risk Bileşenleri] Chart.js yüklenemedi, timeout');
+                    const ctx = document.getElementById('riskBilesenleriChart');
+                    if (ctx && ctx.parentElement) {
+                        ctx.parentElement.innerHTML = '<p style="text-align: center; color: #dc3545; padding: 2rem;">Chart.js kütüphanesi yüklenemedi. Lütfen sayfayı yenileyin.</p>';
+                    }
+                }
+            }
+
+            // Risk Bileşenleri Karşılaştırması Grafiği (Stacked Bar Chart)
+            function initRiskBilesenleriChart() {
+                const ctx = document.getElementById('riskBilesenleriChart');
+                if (!ctx) {
+                    console.error('[Risk Bileşenleri] Canvas elementi bulunamadı');
+                    return;
+                }
+
+                console.log('[Risk Bileşenleri] API çağrısı yapılıyor...');
+
+                // API'den veri çek - Yeni endpoint
+                fetch('/api/risk/high-risk-components')
+                    .then(response => {
+                        console.log('[Risk Bileşenleri] API yanıtı alındı, status:', response.status);
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(chartData => {
+                        console.log('[Risk Bileşenleri] API sonucu:', chartData);
+                        
+                        // Boş veri kontrolü
+                        if (!chartData.labels || chartData.labels.length === 0 || 
+                            !chartData.datasets || chartData.datasets.length === 0) {
+                            console.warn('[Risk Bileşenleri] Veri bulunamadı');
+                            ctx.parentElement.innerHTML = '<p style="text-align: center; color: #999; padding: 2rem;">Bu grafik için yeterli yüksek riskli bina verisi bulunmamaktadır.</p>';
+                            return;
+                        }
+
+                        // Chart.js renkleri - risk analizi sayfasındaki renk diliyle tutarlı
+                        const colors = {
+                            yapisal: 'rgba(220, 53, 69, 0.8)',    // Kırmızı - Yapısal Risk
+                            zemin: 'rgba(255, 193, 7, 0.8)',      // Sarı/Turuncu - Zemin Risk
+                            nufus: 'rgba(0, 123, 255, 0.8)',      // Mavi - Nüfus Risk
+                            sosyal: 'rgba(40, 167, 69, 0.8)'     // Yeşil - Sosyal Risk
+                        };
+
+                        // Dataset'lere renkleri ekle
+                        const datasetsWithColors = chartData.datasets.map((dataset, index) => {
+                            let color, borderColor;
+                            switch(dataset.label) {
+                                case 'Yapısal Risk':
+                                    color = colors.yapisal;
+                                    borderColor = 'rgba(220, 53, 69, 1)';
+                                    break;
+                                case 'Zemin Risk':
+                                    color = colors.zemin;
+                                    borderColor = 'rgba(255, 193, 7, 1)';
+                                    break;
+                                case 'Nüfus Risk':
+                                    color = colors.nufus;
+                                    borderColor = 'rgba(0, 123, 255, 1)';
+                                    break;
+                                case 'Sosyal Risk':
+                                    color = colors.sosyal;
+                                    borderColor = 'rgba(40, 167, 69, 1)';
+                                    break;
+                                default:
+                                    color = 'rgba(128, 128, 128, 0.8)';
+                                    borderColor = 'rgba(128, 128, 128, 1)';
+                            }
+                            
+                            return {
+                                ...dataset,
+                                backgroundColor: color,
+                                borderColor: borderColor,
+                                borderWidth: 1
+                            };
+                        });
+
+                        try {
+                            const chart = new Chart(ctx, {
+                                type: 'bar',
+                                data: {
+                                    labels: chartData.labels,
+                                    datasets: datasetsWithColors
+                                },
+                                options: {
+                                    responsive: true,
+                                    maintainAspectRatio: false,
+                                    plugins: {
+                                        legend: {
+                                            position: 'top',
+                                            labels: {
+                                                usePointStyle: true,
+                                                padding: 15,
+                                                font: {
+                                                    size: 12
+                                                }
+                                            }
+                                        },
+                                        tooltip: {
+                                            mode: 'index',
+                                            intersect: false,
+                                            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                                            titleColor: '#ffffff',
+                                            bodyColor: '#ffffff',
+                                            borderColor: 'rgba(255, 255, 255, 0.3)',
+                                            borderWidth: 1,
+                                            padding: 12,
+                                            titleFont: {
+                                                size: 14,
+                                                weight: 'bold'
+                                            },
+                                            bodyFont: {
+                                                size: 12
+                                            },
+                                            displayColors: true,
+                                            callbacks: {
+                                                title: function(tooltipItems) {
+                                                    // Bina ID'yi başlık olarak göster
+                                                    if (tooltipItems && tooltipItems.length > 0) {
+                                                        const label = tooltipItems[0].label || '';
+                                                        return label;
+                                                    }
+                                                    return '';
+                                                },
+                                                label: function(context) {
+                                                    const dataset = context.dataset;
+                                                    const label = dataset.label || '';
+                                                    const yuzde = parseFloat(context.parsed.y).toFixed(2);
+                                                    
+                                                    // Ham değeri al (rawData varsa)
+                                                    let rawValue = '';
+                                                    if (dataset.rawData && dataset.rawData[context.dataIndex] !== undefined) {
+                                                        rawValue = ` (${dataset.rawData[context.dataIndex]})`;
+                                                    }
+                                                    
+                                                    // Renkli kare ikonu için dataset rengini kullan
+                                                    // Chart.js otomatik olarak renkli kare gösterir (displayColors: true)
+                                                    return `${label}: %${yuzde}${rawValue}`;
+                                                },
+                                                labelColor: function(context) {
+                                                    // Her dataset için renkli kare göster
+                                                    return {
+                                                        borderColor: context.dataset.borderColor,
+                                                        backgroundColor: context.dataset.backgroundColor
+                                                    };
+                                                },
+                                                footer: function(tooltipItems) {
+                                                    // Tüm bileşenlerin toplamını kontrol et (yaklaşık %100 olmalı)
+                                                    let total = 0;
+                                                    tooltipItems.forEach(function(item) {
+                                                        total += parseFloat(item.parsed.y);
+                                                    });
+                                                    return `Toplam: %${total.toFixed(2)}`;
+                                                }
+                                            }
+                                        }
+                                    },
+                                    scales: {
+                                        x: {
+                                            stacked: true,
+                                            title: {
+                                                display: true,
+                                                text: 'Bina ID',
+                                                font: {
+                                                    size: 12,
+                                                    weight: 'bold'
+                                                }
+                                            },
+                                            ticks: {
+                                                font: {
+                                                    size: 11
+                                                }
+                                            }
+                                        },
+                                        y: {
+                                            stacked: true,
+                                            beginAtZero: true,
+                                            min: 0,
+                                            max: 100,
+                                            title: {
+                                                display: true,
+                                                text: 'Risk Bileşeni Oranı (%)',
+                                                font: {
+                                                    size: 12,
+                                                    weight: 'bold'
+                                                }
+                                            },
+                                            ticks: {
+                                                font: {
+                                                    size: 11
+                                                },
+                                                stepSize: 10,
+                                                callback: function(value) {
+                                                    return value + '%';
+                                                }
+                                            }
+                                        }
+                                    },
+                                    interaction: {
+                                        mode: 'index',
+                                        intersect: false
+                                    }
+                                }
+                            });
+                            console.log('[Risk Bileşenleri] Grafik başarıyla oluşturuldu');
+                        } catch (chartError) {
+                            console.error('[Risk Bileşenleri] Chart oluşturma hatası:', chartError);
+                            ctx.parentElement.innerHTML = '<p style="text-align: center; color: #dc3545; padding: 2rem;">Grafik oluşturulurken hata oluştu: ' + chartError.message + '</p>';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('[Risk Bileşenleri] Fetch hatası:', error);
+                        ctx.parentElement.innerHTML = '<p style="text-align: center; color: #dc3545; padding: 2rem;">Grafik yüklenirken bir hata oluştu: ' + error.message + '</p>';
+                    });
+            }
+
+            // Chart.js yüklenmesini bekle ve grafiği başlat
+            waitForChart(() => {
+                initRiskBilesenleriChart();
+            });
+        });
+    </script>
+</body>
+</html>
+

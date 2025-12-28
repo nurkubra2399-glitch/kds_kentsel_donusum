@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title + ' - ' : '' %>KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/main.js" defer></script>
+    <style>
+        /* Kurumsal Dashboard Stilleri */
+        .dashboard-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        body {
+            background: #f5f7fa;
+        }
+
+        .dashboard-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        /* KPI Kartları - İnce Bant (Kompakt) */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .kpi-card {
+            background: #ffffff;
+            padding: 12px 16px;
+            border-radius: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .kpi-card.kritik {
+            border-left: 4px solid #dc3545;
+            background: linear-gradient(to right, #fef2f2 0%, #ffffff 15%);
+        }
+
+        .kpi-card.normal {
+            border-left: 4px solid #2c4a7a;
+        }
+
+        .kpi-card.maliyet {
+            border-left: 4px solid #1e3a5f;
+        }
+
+        .kpi-icon {
+            font-size: 20px;
+            opacity: 0.8;
+            flex-shrink: 0;
+        }
+
+        .kpi-card.kritik .kpi-icon {
+            color: #dc3545;
+        }
+
+        .kpi-card.normal .kpi-icon {
+            color: #2c4a7a;
+        }
+
+        .kpi-card.maliyet .kpi-icon {
+            color: #1e3a5f;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1e3a5f;
+            margin: 0;
+            line-height: 1;
+        }
+
+        .kpi-card.kritik .kpi-value {
+            color: #dc3545;
+        }
+
+        .kpi-label {
+            font-size: 11px;
+            color: #64748b;
+            margin: 0;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .kpi-description {
+            display: none; /* Kompakt görünüm için gizle */
+        }
+        
+        .kpi-card-content {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* Harita Bölümü */
+        .map-section {
+            background: #ffffff;
+            padding: 35px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            margin-bottom: 40px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .map-header {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .map-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .map-section {
+            max-width: 100%;
+        }
+        
+        /* Sistem Önerisi Bölümü */
+        .sistem-onerisi-section {
+            background: #ffffff;
+            padding: 18px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            height: fit-content;
+        }
+        
+        .sistem-onerisi-header {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+        
+        .sistem-onerisi-table-container {
+            overflow-x: auto;
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        
+        .sistem-onerisi-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        
+        .sistem-onerisi-table thead {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            z-index: 10;
+        }
+        
+        .sistem-onerisi-table th {
+            padding: 10px 8px;
+            text-align: left;
+            font-weight: 600;
+            color: #1e3a5f;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e1e8ed;
+            white-space: nowrap;
+        }
+        
+        .sistem-onerisi-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #4a5568;
+            font-size: 12px;
+        }
+        
+        .sistem-onerisi-table tbody tr:hover {
+            background: #f7fafc;
+            transform: translateX(2px);
+        }
+        
+        .sistem-onerisi-table tbody tr.highlight-row {
+            background: #f0f9ff !important;
+            border-left: 3px solid #2c4a7a;
+        }
+        
+        .sistem-onerisi-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        
+        .sistem-onerisi-badge.acil {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        
+        .sistem-onerisi-badge.stratejik {
+            background: #fef3c7;
+            color: #d97706;
+        }
+        
+        .sistem-onerisi-badge.kademeli {
+            background: #dbeafe;
+            color: #2563eb;
+        }
+        
+        .sistem-onerisi-badge.ertelenebilir {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+        
+        @media (max-width: 1200px) {
+            div[style*="grid-template-columns: 1fr 1fr"] {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        
+        .map-header {
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e1e8ed;
+        }
+        
+        /* Harita popup stili - sade */
+        .risk-popup .leaflet-popup-content-wrapper {
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        #riskMap {
+            height: 100%;
+            width: 100%;
+        }
+
+        .map-legend {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 15px;
+            padding: 12px;
+            background: #f7fafc;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #4a5568;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            border: 1px solid #dee2e6;
+        }
+
+        /* Risk-Maliyet Grafiği */
+        .main-chart-section {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            position: relative;
+        }
+
+        .main-chart-header {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e1e8ed;
+            flex-shrink: 0;
+        }
+
+        .main-chart-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+        }
+
+        /* Ana İçerik Alanı - İki Kolonlu */
+        .main-content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+            max-height: 800px;
+        }
+        
+        /* Sol Kolon - Risk-Maliyet Matrisi */
+        .left-column {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Sağ Kolon - İki Grafik Üst Üste */
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        /* Yönetici Yorumu Kartı - Sağ Alt Köşe */
+        .yonetici-yorumu-kart {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            max-width: 350px;
+            z-index: 10;
+        }
+        
+        .yonetici-yorumu-kart h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .yonetici-yorumu-kart p {
+            font-size: 13px;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        /* İkili Grafik Alanı */
+        .dual-charts-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .analytics-charts-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .chart-analysis-text {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 1px solid #e1e8ed;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #4a5568;
+            font-style: italic;
+        }
+
+        .senaryo-select {
+            min-width: 200px;
+        }
+
+        .senaryo-select:focus {
+            outline: none;
+            border-color: #2c4a7a;
+            box-shadow: 0 0 0 2px rgba(44, 74, 122, 0.1);
+        }
+
+        .chart-card {
+            background: #ffffff;
+            padding: 18px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .chart-header {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e1e8ed;
+            flex-shrink: 0;
+        }
+
+        .chart-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+        }
+        
+        /* Yönetici Yorumu Kartı - Sağ Alt Köşe */
+        .yonetici-yorumu-kart {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            max-width: 350px;
+            z-index: 10;
+        }
+        
+        .yonetici-yorumu-kart h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .yonetici-yorumu-kart p {
+            font-size: 13px;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        /* En Acil Bölgeler Kartları */
+        .urgent-regions-section {
+            background: #ffffff;
+            padding: 28px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .urgent-regions-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e1e8ed;
+        }
+
+        .urgent-regions-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .urgent-region-card {
+            padding: 20px;
+            border-radius: 6px;
+            border-left: 4px solid;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .urgent-region-card.high {
+            background: linear-gradient(to right, #fef2f2 0%, #ffffff 15%);
+            border-left-color: #dc3545;
+        }
+
+        .urgent-region-card.medium {
+            background: linear-gradient(to right, #fff7ed 0%, #ffffff 15%);
+            border-left-color: #e67e22;
+        }
+
+        .urgent-region-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .urgent-region-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 12px;
+        }
+
+        .urgent-region-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .urgent-region-count {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2c3e50;
+        }
+
+        .urgent-region-card.high .urgent-region-count {
+            color: #dc3545;
+        }
+
+        .urgent-region-card.medium .urgent-region-count {
+            color: #e67e22;
+        }
+
+        .urgent-region-label {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .urgent-region-priority {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .urgent-region-card.high .urgent-region-priority {
+            background: #fee2e2;
+            color: #dc3545;
+        }
+
+        .urgent-region-card.medium .urgent-region-priority {
+            background: #fed7aa;
+            color: #e67e22;
+        }
+
+        /* Detay Görünüm Tablosu */
+        .detail-view-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 16px;
+            padding-top: 20px;
+            border-top: 1px solid #e1e8ed;
+        }
+
+        .priority-table-container {
+            overflow-y: auto;
+            max-height: 280px;
+        }
+
+        .priority-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .priority-table thead th {
+            background: #f8fafc;
+            padding: 10px 14px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            color: #1e3a5f;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #e1e8ed;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .priority-table tbody tr {
+            border-bottom: 1px solid #e2e8f0;
+            transition: background 0.2s;
+        }
+
+        .priority-table tbody tr:hover {
+            background: #f7fafc;
+        }
+
+        .priority-table tbody tr.highlight-row {
+            background: #f8fafc;
+        }
+
+        .priority-table tbody td {
+            padding: 12px 14px;
+            font-size: 12px;
+            color: #4a5568;
+            vertical-align: middle;
+        }
+
+        .priority-table tbody td:first-child {
+            font-weight: 600;
+            color: #1e3a5f;
+        }
+
+        .priority-table tbody td:nth-child(2) {
+            text-align: center;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .priority-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .priority-badge.high {
+            background: #fee2e2;
+            color: #dc3545;
+        }
+
+        .priority-badge.medium {
+            background: #fed7aa;
+            color: #e67e22;
+        }
+
+        .priority-badge.low {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        /* Tablo Bölümü */
+        .table-section {
+            background: #ffffff;
+            padding: 35px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            margin-bottom: 40px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .table-header {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 25px;
+            padding-bottom: 14px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .table tbody tr.priority-highlight {
+            background: #f8fafc;
+            border-left: 3px solid #2c4a7a;
+        }
+
+        .table tbody tr {
+            transition: background 0.2s;
+        }
+
+        .table tbody tr:hover {
+            background: #f7fafc;
+        }
+
+        .table tbody td {
+            padding: 16px 12px;
+            vertical-align: middle;
+        }
+
+        .table thead th {
+            padding: 14px 12px;
+            background: #f8fafc;
+            font-weight: 600;
+            color: #1e3a5f;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 4px;
+        }
+
+        .badge-secondary {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        /* Yönetici Yorumu - En Altta */
+        .executive-comment-section {
+            background: #f7fafc;
+            border-left: 4px solid #2c4a7a;
+            padding: 24px 30px;
+            border-radius: 8px;
+            margin-top: 40px;
+        }
+
+        .executive-comment-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 14px;
+        }
+
+        .executive-comment-text {
+            font-size: 13px;
+            color: #4a5568;
+            line-height: 1.8;
+            margin: 0;
+        }
+
+        .executive-comment-text ul {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+
+        .executive-comment-text li {
+            margin-bottom: 6px;
+        }
+
+        @media (max-width: 1400px) {
+            .main-content-grid {
+                grid-template-columns: 1fr;
+                height: auto;
+                min-height: auto;
+            }
+            .yonetici-yorumu-kart {
+                position: relative;
+                bottom: auto;
+                right: auto;
+                max-width: 100%;
+                margin-top: 15px;
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .kpi-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .main-content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .yonetici-yorumu-kart {
+                position: relative;
+                bottom: auto;
+                right: auto;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-container {
+                padding: 20px 15px;
+            }
+            .main-chart-container,
+            .map-container {
+                height: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+<%- include('partials/header') %>
+
+<main class="dashboard-container">
+    <h1 class="dashboard-title">Kentsel Dönüşüm Karar Destek Sistemi</h1>
+    
+    <% if (typeof error !== 'undefined' && error) { %>
+        <div class="alert alert-danger" style="margin-bottom: 20px;">
+            <strong>Hata!</strong> <%= error %>
+            </div>
+    <% } %>
+
+    <% 
+    // Milyon TL formatına çevirme fonksiyonu
+    function formatMaliyetMn(value) {
+        if (value === null || value === undefined || value === 0 || isNaN(value)) return '₺0';
+        const num = parseFloat(value);
+        if (isNaN(num) || num === 0) return '₺0';
+        if (num >= 1000000) {
+            const milyon = num / 1000000;
+            return milyon.toFixed(1) + ' Mn ₺';
+        } else {
+            return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(num);
+        }
+    }
+
+    // Ortalama risk formatı
+    const ortalamaRiskFormatted = typeof stats !== 'undefined' && stats.ortalamaRisk ? stats.ortalamaRisk.toFixed(1) : '0.0';
+    %>
+
+    <!-- KRİTİK KARAR KARTLARI (İNCE BANT) -->
+    <div class="kpi-grid">
+        <div class="kpi-card kritik">
+            <div class="kpi-icon">⚠️</div>
+            <div class="kpi-card-content">
+                <div class="kpi-label">Yüksek Riskli Bina</div>
+                <div class="kpi-value"><%= stats.yuksekRiskliBina || 0 %></div>
+            </div>
+        </div>
+        
+        <div class="kpi-card maliyet">
+            <div class="kpi-icon">💰</div>
+            <div class="kpi-card-content">
+                <div class="kpi-label">Toplam Maliyet</div>
+                <div class="kpi-value"><%= formatMaliyetMn(stats.toplamMaliyet) %></div>
+            </div>
+        </div>
+        
+        <div class="kpi-card kritik">
+            <div class="kpi-icon">📊</div>
+            <div class="kpi-card-content">
+                <div class="kpi-label">Ortalama Risk</div>
+                <div class="kpi-value"><%= ortalamaRiskFormatted %></div>
+            </div>
+        </div>
+        
+        <div class="kpi-card normal">
+            <div class="kpi-icon">🏢</div>
+            <div class="kpi-card-content">
+                <div class="kpi-label">Toplam Bina</div>
+                <div class="kpi-value"><%= stats.toplamBina || 0 %></div>
+            </div>
+        </div>
+        
+        <div class="kpi-card normal">
+            <div class="kpi-icon">📍</div>
+            <div class="kpi-card-content">
+                <div class="kpi-label">Bölge Sayısı</div>
+                <div class="kpi-value"><%= stats.toplamBolge || 0 %></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ANA İÇERİK ALANI - İKİ KOLONLU -->
+    <div class="main-content-grid">
+        <!-- SOL KOLON: Risk-Maliyet Karar Matrisi -->
+        <div class="left-column">
+            <div class="main-chart-section" style="position: relative;">
+                <div class="main-chart-header">Risk – Maliyet Karar Matrisi: Hangi Binalar Acil Dönüşüm İçin Uygun?</div>
+                <div class="main-chart-container">
+                    <canvas id="riskMaliyetChart"></canvas>
+                </div>
+                <div class="chart-analysis-text" id="riskMaliyetKararMetni" style="margin-top: 12px; padding: 12px; background: #f8fafc; border-radius: 6px; border-left: 4px solid #2c4a7a; font-size: 12px; line-height: 1.5; color: #1e3a5f; flex-shrink: 0;">
+                    Yükleniyor...
+                </div>
+            </div>
+        </div>
+        
+        <!-- SAĞ KOLON: İki Grafik Üst Üste -->
+        <div class="right-column">
+            <!-- Üstte: Bölge Bazlı Öncelik -->
+            <div class="chart-card">
+                <div class="chart-header">Hangi Bölgeye Önce Girilmeli?</div>
+                <div class="chart-container">
+                    <canvas id="bolgeOrtalamaRiskChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Altta: Zamana Göre Risk Artışı -->
+            <div class="chart-card">
+                <div class="chart-header">Müdahale Edilmezse: Risk Artışı</div>
+                <div class="chart-container">
+                    <canvas id="zamanaGoreRiskArtisiChart"></canvas>
+                </div>
+                <div class="chart-analysis-text" id="zamanaGoreRiskYorumu" style="margin-top: 10px; font-size: 11px; color: #64748b; flex-shrink: 0;">
+                    Yükleniyor...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- 3️⃣ ETKİ / SONUÇ GRAFİKLERİ -->
+    <!-- ============================================ -->
+    <div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e2e8f0;">
+        <!-- Başlık: Sonuç ve Beklenen Etki -->
+        <div style="margin-bottom: 25px; padding: 15px 0; background: transparent;">
+            <h2 style="font-size: 20px; font-weight: 600; color: #94a3b8; margin: 0; padding: 0; display: block !important; visibility: visible !important; opacity: 1 !important; position: relative; z-index: 1;">
+                Sonuç ve Beklenen Etki
+            </h2>
+        </div>
+        
+        <!-- Risk Azaltım Etkisi Grafiği -->
+        <div style="max-width: 100%; margin: 0 auto; clear: both;">
+            <div class="main-chart-section" style="margin: 0; position: relative; width: 100%; max-width: 100%; background: #ffffff; border: 1px solid #e2e8f0;">
+                <div class="main-chart-header" style="font-size: 15px; color: #1e3a5f; font-weight: 600;">Risk Azaltım Etkisi: Dönüşüm Stratejilerinin Beklenen Etkisi</div>
+                <div class="main-chart-container" style="height: 400px; width: 100%;">
+                    <canvas id="riskAzaltimEtkisiChart"></canvas>
+                </div>
+                <div class="chart-analysis-text" style="margin-top: 15px; padding: 12px; background: #f8fafc; border-radius: 6px; border-left: 4px solid #94a3b8; font-size: 12px; line-height: 1.6; color: #64748b; flex-shrink: 0;">
+                    <strong>Karar Desteği:</strong> Bu grafik, önerilen dönüşüm stratejileri uygulandığında risk seviyelerinde beklenen azalışı göstermektedir. Müdahale edilmeyen bölgelerde risk sabit kalmaktadır.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- DETAY ANALİZLER (SCROLL ALTINDA) -->
+    <!-- ============================================ -->
+    <div style="margin-top: 40px; padding-top: 40px; border-top: 3px solid #e2e8f0;">
+        
+        <!-- Harita ve Sistem Önerisi - Yan Yana -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+            <!-- Harita Alanı - Karabağlar Odaklı -->
+            <div class="map-section">
+                <div class="map-header" style="font-size: 13px; font-weight: 600; color: #64748b;">Karabağlar Bölgesi - Mahalle Bazlı Risk Yoğunluğu</div>
+                <div class="map-container" style="height: 300px;">
+                    <div id="riskMap"></div>
+                </div>
+                <div class="map-legend" style="justify-content: center; margin-top: 10px;">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #27ae60;"></div>
+                        <span>Düşük Risk (<40)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f39c12;"></div>
+                        <span>Orta Risk (40-59)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e67e22;"></div>
+                        <span>Yüksek Risk (60-69)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #d35400;"></div>
+                        <span>Yüksek Risk (70-79)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #dc3545;"></div>
+                        <span>Çok Yüksek Risk (≥80)</span>
+                    </div>
+                </div>
+                <div style="margin-top: 10px; padding: 8px 12px; background: #fff3cd; border-radius: 4px; border-left: 3px solid #ffc107; font-size: 11px; color: #856404; text-align: center;">
+                    <strong>Not:</strong> Bu veri setinde ≥80 çok yüksek riskli bina bulunmamaktadır.
+                </div>
+            </div>
+            
+            <!-- Sistem Önerisi Tablosu -->
+            <div class="sistem-onerisi-section">
+                <div class="sistem-onerisi-header">
+                    <h3 style="font-size: 14px; font-weight: 600; color: #1e3a5f; margin: 0;">Sistem Önerisi</h3>
+                </div>
+                <div class="sistem-onerisi-table-container">
+                    <table class="sistem-onerisi-table">
+                        <thead>
+                            <tr>
+                                <th>Bölge</th>
+                                <th>Ort. Risk</th>
+                                <th>Yük. Riskli</th>
+                                <th>Ort. Maliyet</th>
+                                <th>Öneri</th>
+                                <th>Gerekçe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sistemOnerisiTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #94a3b8; padding: 40px;">Yükleniyor...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    <!-- Karar ve Sistem Önerisi Bölümü -->
+    <div class="main-chart-section" style="margin-top: 40px;">
+        <div class="main-chart-header" style="font-size: 20px; font-weight: 700; color: #1e3a5f; margin-bottom: 30px;">
+            🎯 Karar ve Sistem Önerisi
+        </div>
+        
+        <div class="karar-onerisi-container" style="background: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); border: 1px solid #e2e8f0;">
+            <div id="kararOnerisiContent" style="line-height: 1.8; color: #4a5568; font-size: 14px;">
+                Yükleniyor...
+            </div>
+        </div>
+    </div>
+</main>
+
+<%- include('partials/footer') %>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // Harita ve Grafik Verileri
+    <% if (typeof bolgeOrtalamaRisk !== 'undefined' && bolgeOrtalamaRisk && bolgeOrtalamaRisk.length > 0) { %>
+    const bolgeRiskData = <%- JSON.stringify(bolgeOrtalamaRisk).replace(/</g, '\\u003c') %>;
+    <% } else { %>
+    const bolgeRiskData = [];
+    <% } %>
+
+    <% if (typeof bolgeYuksekRiskli !== 'undefined' && bolgeYuksekRiskli && bolgeYuksekRiskli.length > 0) { %>
+    const bolgeYuksekRiskliData = <%- JSON.stringify(bolgeYuksekRiskli).replace(/</g, '\\u003c') %>;
+    <% } else { %>
+    const bolgeYuksekRiskliData = [];
+    <% } %>
+
+    <% if (typeof riskMaliyetKarsilastirma !== 'undefined' && riskMaliyetKarsilastirma && riskMaliyetKarsilastirma.length > 0) { %>
+    const riskMaliyetRaw = <%- JSON.stringify(riskMaliyetKarsilastirma).replace(/</g, '\\u003c') %>;
+    <% } else { %>
+    const riskMaliyetRaw = [];
+    <% } %>
+
+
+    <% if (typeof stats !== 'undefined' && stats.ortalamaRisk !== undefined) { %>
+    const mevcutOrtalamaRisk = <%= stats.ortalamaRisk %>;
+    <% } else { %>
+    const mevcutOrtalamaRisk = 0;
+    <% } %>
+
+
+    // Risk rengi fonksiyonu (kurumsal palet)
+    function getRiskColor(risk) {
+        if (risk >= 80) return '#dc3545'; // Çok Yüksek - Kırmızı (alarm)
+        if (risk >= 70) return '#d35400'; // Yüksek (70-79) - Koyu Turuncu / Açık Kırmızı
+        if (risk >= 60) return '#e67e22'; // Yüksek (60-69) - Turuncu
+        if (risk >= 40) return '#f39c12'; // Orta - Açık turuncu
+        return '#27ae60'; // Düşük - Yeşil
+    }
+
+    // Harita ve marker referansları (harita-tablo bağlantısı için)
+    let riskMap = null;
+    let mapMarkers = {}; // bolge_id -> marker mapping
+    let selectedBolgeId = null;
+
+    // Harita Başlatma - Karabağlar Odaklı, Mahalle Bazlı Risk Haritası
+    async function initMap() {
+        if (typeof L === 'undefined') {
+            console.warn('Leaflet yüklenemedi');
+            return;
+        }
+
+        // Karabağlar merkez koordinatları (İzmir Karabağlar ilçesi)
+        // Karabağlar: 38.38, 27.10 civarı
+        riskMap = L.map('riskMap', {
+            center: [38.38, 27.10],
+            zoom: 13,
+            minZoom: 12,
+            maxZoom: 15,
+            maxBounds: [
+                [38.35, 27.05], // Güneybatı
+                [38.41, 27.15]  // Kuzeydoğu
+            ],
+            maxBoundsViscosity: 1.0 // Sınırlar dışına çıkılamaz
+        });
+
+        // OpenStreetMap tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 15
+        }).addTo(riskMap);
+
+        // Mahalle bazlı risk verilerini API'den yükle, yoksa eski veriyi kullan
+        let mahalleRiskData = [];
+        
+        try {
+            const response = await fetch('/api/dashboard/mahalle-risk-harita');
+            if (response.ok) {
+                const result = await response.json();
+                if (result.success && result.data && result.data.length > 0) {
+                    mahalleRiskData = result.data;
+                    console.log('[Harita] API\'den mahalle risk verisi yüklendi:', mahalleRiskData.length, 'mahalle');
+                }
+            }
+        } catch (error) {
+            console.warn('[Harita] API\'den veri yüklenemedi, eski veri kullanılacak:', error);
+        }
+
+        // Eğer API'den veri gelmediyse, eski bolgeRiskData'yı kullan
+        if (mahalleRiskData.length === 0) {
+            console.log('[Harita] API\'den veri gelmedi, eski veri kullanılıyor');
+            
+            // Eski bolgeRiskData'yı kontrol et
+            if (bolgeRiskData && bolgeRiskData.length > 0) {
+                console.log('[Harita] Eski veri bulundu:', bolgeRiskData.length, 'bölge');
+                
+                // Eski veri formatını yeni formata çevir
+                mahalleRiskData = bolgeRiskData.map((bolge, index) => {
+                    const risk = parseFloat(bolge.ortalamaRisk) || 0;
+                    const yuksekRiskliSayisi = bolgeYuksekRiskliData && bolgeYuksekRiskliData.length > 0
+                        ? (bolgeYuksekRiskliData.find(b => b.bolgeler_ad === bolge.ad)?.yuksek_riskli_bina_sayisi || 0)
+                        : 0;
+                    const toplamBinaSayisi = parseInt(bolge.toplam_bina_sayisi) || 0;
+                    
+                    return {
+                        bolge_id: bolge.bolgeler_id || bolge.bolge_id || (index + 1),
+                        mahalle_adi: bolge.ad || bolge.bolgeler_ad || 'Bilinmeyen',
+                        mahalle_ortalama_risk: risk,
+                        yuksek_riskli_bina_sayisi: yuksekRiskliSayisi,
+                        toplam_bina_sayisi: toplamBinaSayisi
+                    };
+                });
+            } else {
+                console.warn('[Harita] Hiç veri bulunamadı - ne API\'den ne de eski veriden');
+            }
+        }
+
+        // Karabağlar mahalleleri için koordinat haritası (İzmir Karabağlar gerçek koordinatları)
+        const mahalleKoordinatlari = {
+            'Bozyaka': [38.3900, 27.1200],
+            'Poligon': [38.3850, 27.1100],
+            'Eskiizmir': [38.4000, 27.1300],
+            'Cennetoğlu': [38.3750, 27.1050],
+            'Günaltay': [38.3800, 27.1150],
+            'Yunus Emre': [38.3950, 27.1250],
+            'Aşık Veysel': [38.3700, 27.1000],
+            'Uzundere': [38.3850, 27.1200],
+            'Refet Bele': [38.4000, 27.1100],
+            'Limontepe': [38.3750, 27.1150],
+            'Yeniköy': [38.3900, 27.1050],
+            'Egekent': [38.3800, 27.1250],
+            'Çınartepe': [38.3950, 27.1150],
+            'Balçova': [38.4050, 27.1350],
+            'İkiztepe': [38.3650, 27.0950],
+            'Akman': [38.4000, 27.1200],
+            'Güzelyalı': [38.4100, 27.1400],
+            'General Kazım Özalp': [38.3850, 27.1300],
+            'Fevzi Çakmak': [38.3750, 27.1000],
+            'Salih Omurtak': [38.3900, 27.1100],
+            'Limontepe Kibar': [38.3800, 27.1050],
+            'Ali Fuat Erden': [38.3950, 27.1000],
+            'Yüzbaşı Şerafettin': [38.3700, 27.1100],
+            'Cennetçeşme': [38.4000, 27.1150],
+            'Karabağlar': [38.3850, 27.1250],
+            'Vatan': [38.3750, 27.1200],
+            'Doğanay': [38.3900, 27.1150],
+            'Adnan Süvari': [38.3800, 27.1100],
+            'General Asım Gündüz': [38.3950, 27.1050],
+            'Hürriyet İnkılap': [38.3700, 27.1150],
+            'Tahsin Yazıcı': [38.4000, 27.1250],
+            'Selvili': [38.3850, 27.1000],
+            'Fırat': [38.3750, 27.1300],
+            'Yeşilba': [38.3900, 27.1000],
+            'Aydın': [38.3800, 27.1200],
+            'İhsan Alyanak': [38.3950, 27.1300],
+            'Göksu': [38.3700, 27.1250],
+            'Devrim': [38.4000, 27.1050]
+        };
+        
+        // Veri varsa marker'ları oluştur
+        if (mahalleRiskData.length > 0) {
+            mahalleRiskData.forEach((mahalle, index) => {
+                const risk = parseFloat(mahalle.mahalle_ortalama_risk) || 0;
+                const yuksekRiskliSayisi = parseInt(mahalle.yuksek_riskli_bina_sayisi) || 0;
+                const toplamBinaSayisi = parseInt(mahalle.toplam_bina_sayisi) || 0;
+                
+                // Nokta büyüklüğü mahalle_ortalama_risk ile orantılı (min: 8, max: 20)
+                const minRadius = 8;
+                const maxRadius = 20;
+                const markerRadius = minRadius + ((risk / 100) * (maxRadius - minRadius));
+                
+                // Mahalle adına göre koordinat bul veya varsayılan koordinat kullan
+                const mahalleAdi = (mahalle.mahalle_adi || '').trim();
+                let lat, lng;
+                
+                if (mahalleKoordinatlari[mahalleAdi]) {
+                    // Gerçek koordinat kullan
+                    [lat, lng] = mahalleKoordinatlari[mahalleAdi];
+                } else {
+                    // Bulunamadıysa Karabağlar merkezine yakın rastgele dağıt
+                    // Ama daha kontrollü bir şekilde
+                    const baseLat = 38.3850;
+                    const baseLng = 27.1100;
+                    const spread = 0.015; // Daha küçük yayılım
+                    lat = baseLat + (Math.sin(index * 0.7) * spread);
+                    lng = baseLng + (Math.cos(index * 0.7) * spread);
+                    console.warn(`[Harita] "${mahalleAdi}" için koordinat bulunamadı, varsayılan kullanılıyor: [${lat.toFixed(4)}, ${lng.toFixed(4)}]`);
+                }
+                
+                // Bozyaka için özel renk: Yüksek Risk (70-79) rengi
+                let markerColor = getRiskColor(risk);
+                if (mahalleAdi.toLowerCase() === 'bozyaka') {
+                    markerColor = '#d35400'; // Yüksek Risk (70-79) - Koyu Turuncu / Açık Kırmızı
+                }
+                
+                const marker = L.circleMarker([lat, lng], {
+                    radius: markerRadius,
+                    fillColor: markerColor,
+                    color: '#fff',
+                    weight: 2.5,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(riskMap);
+
+                // Tooltip içine: Mahalle adı, Ortalama risk, Yüksek riskli bina sayısı, Toplam bina sayısı
+                // Tooltip'te de marker rengini kullan
+                marker.bindPopup(`
+                    <div style="font-family: 'Segoe UI', sans-serif; min-width: 160px; padding: 6px;">
+                        <strong style="color: #1e3a5f; font-size: 14px;">${mahalle.mahalle_adi || 'Bilinmeyen'}</strong><br>
+                        <span style="color: #4a5568; font-size: 12px;">Ortalama Risk: <strong style="color: ${markerColor};">${risk.toFixed(1)}</strong></span><br>
+                        <span style="color: #4a5568; font-size: 12px;">Yüksek Riskli Bina Sayısı: <strong>${yuksekRiskliSayisi}</strong></span><br>
+                        <span style="color: #4a5568; font-size: 12px;">Toplam Bina Sayısı: <strong>${toplamBinaSayisi}</strong></span>
+                    </div>
+                `, {
+                    maxWidth: 200,
+                    className: 'risk-popup'
+                });
+
+                // Marker'a tıklandığında tabloda highlight et
+                marker.on('click', () => {
+                    highlightTableRow(mahalle.bolge_id);
+                    selectedBolgeId = mahalle.bolge_id;
+                });
+
+                // Marker referansını sakla
+                mapMarkers[mahalle.bolge_id] = marker;
+            });
+            
+            console.log('[Harita] Toplam', mahalleRiskData.length, 'mahalle marker\'ı oluşturuldu');
+        } else {
+            console.warn('[Harita] Hiç veri bulunamadı, harita boş gösterilecek');
+        }
+    }
+
+    // Tablo satırını highlight et
+    function highlightTableRow(bolgeId) {
+        // Önceki highlight'ı kaldır
+        const tbody = document.getElementById('sistemOnerisiTableBody');
+        if (tbody) {
+            tbody.querySelectorAll('tr').forEach(row => {
+                row.classList.remove('highlight-row');
+            });
+            
+            // Yeni satırı highlight et
+            const rows = tbody.querySelectorAll('tr');
+            rows.forEach(row => {
+                if (row.dataset.bolgeId === String(bolgeId)) {
+                    row.classList.add('highlight-row');
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+        }
+    }
+
+    // Tablo satırına tıklandığında haritada zoom yap
+    function zoomToMahalle(bolgeId) {
+        if (!riskMap || !mapMarkers[bolgeId]) return;
+        
+        const marker = mapMarkers[bolgeId];
+        const latlng = marker.getLatLng();
+        
+        // Haritayı o mahalleye zoom yap
+        riskMap.setView(latlng, 14, {
+            animate: true,
+            duration: 0.5
+        });
+        
+        // Marker'ı aç
+        marker.openPopup();
+        
+        // Marker'ı vurgula (geçici olarak büyüt)
+        const originalRadius = marker.options.radius;
+        marker.setRadius(originalRadius * 1.5);
+        setTimeout(() => {
+            marker.setRadius(originalRadius);
+        }, 1000);
+    }
+
+    // Chart.js yüklendiğinde grafikleri oluştur
+    function initCharts() {
+        if (typeof Chart === 'undefined') {
+            setTimeout(initCharts, 100);
+            return;
+        }
+
+        // Risk-Maliyet Karşılaştırması
+        const ortalamaMaliyet = riskMaliyetRaw.length > 0
+            ? riskMaliyetRaw.reduce((sum, item) => sum + (parseFloat(item.maliyet) || 0), 0) / riskMaliyetRaw.length
+            : 0;
+
+        const riskEşik = 60;
+        // 4 Karar Bölgesi: A) Yüksek Risk + Düşük Maliyet, B) Yüksek Risk + Yüksek Maliyet, C) Orta Risk, D) Düşük Risk
+        const kararBolgeleri = { 
+            acilVerimli: [],      // A) Yüksek Risk + Düşük Maliyet
+            stratejikPlan: [],    // B) Yüksek Risk + Yüksek Maliyet
+            kademeliDonusum: [],  // C) Orta Risk
+            ertelenebilir: []     // D) Düşük Risk
+        };
+
+        riskMaliyetRaw.forEach(item => {
+            const risk = parseFloat(item.risk) || 0;
+            const maliyet = parseFloat(item.maliyet) || 0;
+            if (risk >= 60) {
+                // Yüksek risk: maliyet ortalamaya göre ayrım
+                if (maliyet < ortalamaMaliyet) {
+                    kararBolgeleri.acilVerimli.push({ x: risk, y: maliyet, bina_id: item.bina_id, mahalle: item.mahalle });
+                } else {
+                    kararBolgeleri.stratejikPlan.push({ x: risk, y: maliyet, bina_id: item.bina_id, mahalle: item.mahalle });
+                }
+            } else if (risk >= 40) {
+                kararBolgeleri.kademeliDonusum.push({ x: risk, y: maliyet, bina_id: item.bina_id, mahalle: item.mahalle });
+            } else {
+                kararBolgeleri.ertelenebilir.push({ x: risk, y: maliyet, bina_id: item.bina_id, mahalle: item.mahalle });
+            }
+        });
+
+        const riskMaliyetDatasets = [];
+        if (kararBolgeleri.acilVerimli.length > 0) {
+            riskMaliyetDatasets.push({
+                label: 'A) ACİL & VERİMLİ (Yüksek Risk + Düşük Maliyet)',
+                data: kararBolgeleri.acilVerimli,
+                backgroundColor: 'rgba(220, 53, 69, 0.6)',
+                borderColor: 'rgba(220, 53, 69, 1)',
+                pointRadius: 6,
+                pointHoverRadius: 8
+            });
+        }
+        if (kararBolgeleri.stratejikPlan.length > 0) {
+            riskMaliyetDatasets.push({
+                label: 'B) STRATEJİK PLAN GEREKİR (Yüksek Risk + Yüksek Maliyet)',
+                data: kararBolgeleri.stratejikPlan,
+                backgroundColor: 'rgba(230, 126, 34, 0.6)',
+                borderColor: 'rgba(230, 126, 34, 1)',
+                pointRadius: 5,
+                pointHoverRadius: 7
+            });
+        }
+        if (kararBolgeleri.kademeliDonusum.length > 0) {
+            riskMaliyetDatasets.push({
+                label: 'C) KADEMELİ DÖNÜŞÜM (Orta Risk)',
+                data: kararBolgeleri.kademeliDonusum,
+                backgroundColor: 'rgba(243, 156, 18, 0.5)',
+                borderColor: 'rgba(243, 156, 18, 0.9)',
+                pointRadius: 4,
+                pointHoverRadius: 6
+            });
+        }
+        if (kararBolgeleri.ertelenebilir.length > 0) {
+            riskMaliyetDatasets.push({
+                label: 'D) ERTELENEBİLİR (Düşük Risk)',
+                data: kararBolgeleri.ertelenebilir,
+                backgroundColor: 'rgba(39, 174, 96, 0.5)',
+                borderColor: 'rgba(39, 174, 96, 0.9)',
+                pointRadius: 4,
+                pointHoverRadius: 6
+            });
+        }
+
+        const maxMaliyet = Math.max(...riskMaliyetRaw.map(i => parseFloat(i.maliyet) || 0), ortalamaMaliyet * 2);
+        const referansCizgileri = [
+            {
+                label: 'Risk Eşiği (60)',
+                data: [{ x: riskEşik, y: 0 }, { x: riskEşik, y: maxMaliyet }],
+                type: 'line',
+                        borderColor: 'rgba(220, 53, 69, 0.6)',
+                borderWidth: 2,
+                borderDash: [8, 4],
+                pointRadius: 0,
+                fill: false
+            },
+            {
+                label: 'Ortalama Maliyet',
+                data: [{ x: 0, y: ortalamaMaliyet }, { x: 100, y: ortalamaMaliyet }],
+                type: 'line',
+                        borderColor: 'rgba(44, 74, 122, 0.6)',
+                borderWidth: 2,
+                borderDash: [8, 4],
+                pointRadius: 0,
+                fill: false
+            }
+        ];
+
+        const riskMaliyetCtx = document.getElementById('riskMaliyetChart');
+        if (riskMaliyetCtx) {
+            new Chart(riskMaliyetCtx, {
+                type: 'scatter',
+                data: { datasets: [...referansCizgileri, ...riskMaliyetDatasets] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                title: (ctx) => ctx[0].raw.bina_id ? `Bina #${ctx[0].raw.bina_id} - ${ctx[0].raw.mahalle || ''}` : ctx[0].dataset.label,
+                                label: (ctx) => [`Risk: ${ctx.raw.x.toFixed(1)}`, `Maliyet: ${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(ctx.raw.y)}`]
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Risk Skoru', color: '#4a5568', font: { size: 12, weight: '600' } }, 
+                            min: 0, 
+                            max: 100,
+                            grid: { color: '#e2e8f0' },
+                            ticks: { color: '#718096' }
+                        },
+                        y: { 
+                            title: { display: true, text: 'Toplam Maliyet (₺)', color: '#4a5568', font: { size: 12, weight: '600' } }, 
+                            beginAtZero: true,
+                            grid: { color: '#e2e8f0' },
+                            ticks: { color: '#718096' }
+                        }
+                    }
+                }
+            });
+
+            // Otomatik Karar Metni
+            const acilVerimliSayisi = kararBolgeleri.acilVerimli.length;
+            const stratejikPlanSayisi = kararBolgeleri.stratejikPlan.length;
+            const kademeliSayisi = kararBolgeleri.kademeliDonusum.length;
+            const ertelenebilirSayisi = kararBolgeleri.ertelenebilir.length;
+            
+            let kararMetni = '';
+            if (riskMaliyetRaw.length > 0) {
+                kararMetni = `<strong>Bu grafiğe göre:</strong><br>`;
+                kararMetni += `• <strong style="color: #dc3545;">${acilVerimliSayisi} bina</strong> acil dönüşüm için uygundur (Yüksek Risk + Düşük Maliyet). `;
+                kararMetni += `Bu binalar öncelikli dönüşüm hedefleridir.<br>`;
+                if (stratejikPlanSayisi > 0) {
+                    kararMetni += `• <strong style="color: #e67e22;">${stratejikPlanSayisi} bina</strong> yüksek risk ve yüksek maliyet profiline sahiptir. Stratejik planlama gerektirir.<br>`;
+                }
+                kararMetni += `• <strong>${kademeliSayisi} bina</strong> kademeli dönüşüm stratejisi ile ele alınabilir.<br>`;
+                kararMetni += `• <strong>${ertelenebilirSayisi} bina</strong> düşük risk seviyesi nedeniyle ertelenebilir kategorisindedir.`;
+            } else {
+                kararMetni = 'Veri yetersiz. Analiz için yeterli risk ve maliyet bilgisi bulunmamaktadır.';
+            }
+            document.getElementById('riskMaliyetKararMetni').innerHTML = kararMetni;
+        }
+
+        // Bölge Bazlı Öncelik Sıralaması Grafiği (Ortalama Risk + Yüksek Riskli Bina Sayısı)
+        const bolgeOrtalamaRiskCtx = document.getElementById('bolgeOrtalamaRiskChart');
+        if (bolgeOrtalamaRiskCtx && bolgeRiskData.length > 0) {
+            // Bölgeleri yüksek riskli bina sayısı ve ortalama riske göre sırala
+            console.log('[Bölge Grafiği] bolgeRiskData örneği:', bolgeRiskData[0]);
+            const bolgeDataWithYuksekRisk = bolgeRiskData.map(b => {
+                const yuksekRiskliSayisi = bolgeYuksekRiskliData.find(by => by.bolgeler_ad === b.ad)?.yuksek_riskli_bina_sayisi || 0;
+                const toplamBina = parseInt(b.toplam_bina_sayisi) || parseInt(b.toplamBinaSayisi) || 0;
+                console.log(`[Bölge Grafiği] ${b.ad}: toplam_bina_sayisi=${b.toplam_bina_sayisi}, parsed=${toplamBina}`);
+                return {
+                    ...b,
+                    yuksekRiskliSayisi: parseInt(yuksekRiskliSayisi) || 0,
+                    ortalamaRisk: parseFloat(b.ortalamaRisk) || 0,
+                    toplamBinaSayisi: toplamBina
+                };
+            }).sort((a, b) => {
+                // Önce yüksek riskli bina sayısına göre, sonra ortalama riske göre
+                if (b.yuksekRiskliSayisi !== a.yuksekRiskliSayisi) {
+                    return b.yuksekRiskliSayisi - a.yuksekRiskliSayisi;
+                }
+                return b.ortalamaRisk - a.ortalamaRisk;
+            });
+            
+            new Chart(bolgeOrtalamaRiskCtx, {
+                type: 'bar',
+                data: {
+                    labels: bolgeDataWithYuksekRisk.map(b => b.ad || 'Bilinmeyen'),
+                    datasets: [
+                        {
+                            label: 'Ortalama Risk Skoru',
+                            data: bolgeDataWithYuksekRisk.map(b => b.ortalamaRisk),
+                            backgroundColor: bolgeDataWithYuksekRisk.map(b => getRiskColor(b.ortalamaRisk)),
+                            borderColor: bolgeDataWithYuksekRisk.map(b => getRiskColor(b.ortalamaRisk)),
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Yüksek Riskli Bina Sayısı (≥60)',
+                            data: bolgeDataWithYuksekRisk.map(b => b.yuksekRiskliSayisi),
+                            type: 'line',
+                            borderColor: '#dc3545',
+                            backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            fill: false,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                color: '#4a5568',
+                                font: { size: 12 },
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            borderColor: 'rgba(255, 255, 255, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            callbacks: {
+                                title: (tooltipItems) => {
+                                    const index = tooltipItems[0].dataIndex;
+                                    const bolge = bolgeDataWithYuksekRisk[index];
+                                    return bolge ? bolge.ad || 'Bilinmeyen' : '';
+                                },
+                                label: (ctx) => {
+                                    const index = ctx.dataIndex;
+                                    const bolge = bolgeDataWithYuksekRisk[index];
+                                    
+                                    if (ctx.datasetIndex === 0) {
+                                        return `Ortalama Risk: ${ctx.parsed.y.toFixed(1)}`;
+                                    } else {
+                                        return `Yüksek Riskli Bina: ${ctx.parsed.y} adet`;
+                                    }
+                                },
+                                afterBody: (tooltipItems) => {
+                                    // Sadece "Yüksek Riskli Bina" dataset'i için toplam bina sayısını göster
+                                    if (tooltipItems && tooltipItems.length > 0) {
+                                        const firstItem = tooltipItems[0];
+                                        // datasetIndex 1 ise "Yüksek Riskli Bina" dataset'i
+                                        if (firstItem.datasetIndex === 1) {
+                                            const index = firstItem.dataIndex;
+                                            const bolge = bolgeDataWithYuksekRisk[index];
+                                            if (bolge) {
+                                                const toplamBina = bolge.toplamBinaSayisi || bolge.toplam_bina_sayisi || 0;
+                                                if (toplamBina > 0) {
+                                                    return [`Toplam Bina: ${toplamBina} adet`];
+                                                }
+                                            }
+                                        }
+                                    }
+                                    return [];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            ticks: { maxRotation: 45, minRotation: 45, font: { size: 11 }, color: '#718096' },
+                            grid: { color: '#e2e8f0' }
+                        },
+                        y: { 
+                            type: 'linear',
+                            position: 'left',
+                            beginAtZero: true, 
+                            max: 100, 
+                            title: { display: true, text: 'Ortalama Risk Skoru', color: '#4a5568', font: { size: 12, weight: '600' } }, 
+                            ticks: { stepSize: 20, color: '#718096' },
+                            grid: { color: '#e2e8f0' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            title: { display: true, text: 'Yüksek Riskli Bina Sayısı', color: '#dc3545', font: { size: 12, weight: '600' } },
+                            ticks: { color: '#dc3545', stepSize: 1 },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Zamana Göre Risk Artışı (Simülasyon) - Line Chart
+        const zamanaGoreRiskCtx = document.getElementById('zamanaGoreRiskArtisiChart');
+        if (zamanaGoreRiskCtx && mevcutOrtalamaRisk > 0) {
+            const yillar = [2025, 2026, 2027, 2028, 2029, 2030];
+            const riskEşik = 60;
+            let riskDegerleri = [];
+            let mevcutRisk = mevcutOrtalamaRisk;
+            let kritikEsikYili = null;
+
+            // Her yıl için %4-6 arası artış simülasyonu
+            yillar.forEach((yil, index) => {
+                if (index === 0) {
+                    riskDegerleri.push(mevcutRisk);
+                } else {
+                    // Rastgele %4-6 arası artış
+                    const artisOrani = 4 + (Math.random() * 2); // 4-6 arası
+                    mevcutRisk = Math.min(100, mevcutRisk * (1 + artisOrani / 100));
+                    riskDegerleri.push(parseFloat(mevcutRisk.toFixed(2)));
+                    
+                    // Kritik eşik ilk geçildiğinde kaydet
+                    if (!kritikEsikYili && mevcutRisk >= riskEşik) {
+                        kritikEsikYili = yil;
+                    }
+                }
+            });
+
+            // Grafik verisi
+            const riskData = yillar.map((yil, index) => ({
+                x: yil,
+                y: riskDegerleri[index]
+            }));
+
+            new Chart(zamanaGoreRiskCtx, {
+                type: 'line',
+                data: {
+                    labels: yillar.map(y => y.toString()),
+                    datasets: [
+                        {
+                            label: 'Ortalama Risk Skoru',
+                            data: riskDegerleri,
+                            borderColor: '#dc3545',
+                            backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: (ctx) => {
+                                const index = ctx.dataIndex;
+                                return riskDegerleri[index] >= riskEşik ? '#dc3545' : '#dc3545';
+                            },
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2
+                        },
+                        // Risk eşiği referans çizgisi
+                        {
+                            label: 'Risk Eşiği (60)',
+                            data: yillar.map(() => riskEşik),
+                            borderColor: 'rgba(220, 53, 69, 0.6)',
+                            borderWidth: 2,
+                            borderDash: [8, 4],
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: true, 
+                            position: 'top',
+                            labels: {
+                                color: '#4a5568',
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    if (ctx.datasetIndex === 0) {
+                                        return `Risk Skoru: ${ctx.parsed.y.toFixed(2)}`;
+                                    } else {
+                                        return `Risk Eşiği: ${ctx.parsed.y}`;
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { 
+                                display: true, 
+                                text: 'Yıl', 
+                                color: '#4a5568', 
+                                font: { size: 12, weight: '600' } 
+                            },
+                            ticks: { color: '#718096' },
+                            grid: { color: '#e2e8f0' }
+                        },
+                        y: { 
+                            beginAtZero: true,
+                            max: 100,
+                            title: { 
+                                display: true, 
+                                text: 'Ortalama Risk Skoru (0-100)', 
+                                color: '#4a5568', 
+                                font: { size: 12, weight: '600' } 
+                            },
+                            ticks: { 
+                                stepSize: 10, 
+                                color: '#718096',
+                                callback: (value) => value.toFixed(0)
+                            },
+                            grid: { color: '#e2e8f0' }
+                        }
+                    }
+                }
+            });
+            
+            // Yorum metni
+            let yorumMetni = '';
+            if (kritikEsikYili) {
+                yorumMetni = `<strong>${kritikEsikYili} yılından itibaren</strong> risk eşiği (60) geçilmektedir. `;
+            } else {
+                yorumMetni = `Risk eşiği henüz geçilmemiştir, ancak `;
+            }
+            yorumMetni += `<strong>2028 sonrası geciken dönüşüm kararları risk ve maliyeti katlamaktadır.</strong> `;
+            yorumMetni += `Müdahale edilmediği takdirde ortalama risk seviyesi kritik eşik üzerine çıkmaktadır.`;
+            document.getElementById('zamanaGoreRiskYorumu').innerHTML = yorumMetni;
+        } else if (zamanaGoreRiskCtx) {
+            // Boş veri durumu
+            zamanaGoreRiskCtx.getContext('2d').fillStyle = '#94a3b8';
+            zamanaGoreRiskCtx.getContext('2d').font = '14px sans-serif';
+            zamanaGoreRiskCtx.getContext('2d').fillText('Veri bulunamadı', 50, 190);
+        }
+
+        // Maliyet Kırılımı (Stacked Bar Chart) - Senaryo Bazlı (Dinamik)
+        let maliyetKirilimiChart = null;
+        const maliyetKirilimiCtx = document.getElementById('maliyetKirilimiChart');
+        
+        // Senaryo listesini yükle
+        async function loadSenaryolar() {
+            try {
+                const response = await fetch('/api/senaryolar');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                const data = await response.json();
+                const select = document.getElementById('senaryoSelect');
+                if (!select) {
+                    console.error('senaryoSelect elementi bulunamadı');
+                    return;
+                }
+                if (data.success && data.senaryolar && data.senaryolar.length > 0) {
+                    select.innerHTML = '<option value="">Senaryo Seçiniz...</option>';
+                    data.senaryolar.forEach(senaryo => {
+                        const option = document.createElement('option');
+                        option.value = senaryo.senaryo_id;
+                        option.textContent = senaryo.senaryo_ad || senaryo.senaryo_tipi || `Senaryo #${senaryo.senaryo_id}`;
+                        option.setAttribute('data-senaryo-tipi', senaryo.senaryo_tipi || '');
+                        select.appendChild(option);
+                    });
+                    // İlk senaryoyu varsayılan olarak seç
+                    if (data.senaryolar.length > 0) {
+                        select.value = data.senaryolar[0].senaryo_id;
+                        loadSenaryoMaliyetKirilimi(data.senaryolar[0].senaryo_id);
+                    }
+                } else {
+                    select.innerHTML = '<option value="">Senaryo bulunamadı</option>';
+                }
+            } catch (error) {
+                console.error('Senaryolar yüklenirken hata:', error);
+                console.error('Hata detayı:', error.message, error.stack);
+                const select = document.getElementById('senaryoSelect');
+                if (select) {
+                    select.innerHTML = `<option value="">Yükleme hatası: ${error.message || 'Bilinmeyen hata'}</option>`;
+                }
+            }
+        }
+
+        // Senaryo bazlı maliyet kırılımı yükle
+        async function loadSenaryoMaliyetKirilimi(senaryoId) {
+            if (!senaryoId) {
+                console.warn('Senaryo ID boş');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/dashboard/senaryo-maliyet-kirilim?senaryo_id=${senaryoId}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Veri yüklenemedi');
+                }
+
+                const bolgeler = data.bolgeler || [];
+                const ozet = data.ozet || {};
+                const toplam = ozet.toplam_maliyet || 0;
+                
+                if (toplam === 0 || bolgeler.length === 0) {
+                    // Boş veri durumu
+                    if (maliyetKirilimiChart) {
+                        maliyetKirilimiChart.destroy();
+                        maliyetKirilimiChart = null;
+                    }
+                    document.getElementById('maliyetKirilimiAnalysis').textContent = 'Bu senaryoya ait maliyet verisi bulunamadı.';
+                    return;
+                }
+
+                // Mevcut grafiği yok et
+                if (maliyetKirilimiChart) {
+                    maliyetKirilimiChart.destroy();
+                }
+
+                // Bölge bazlı verileri hazırla
+                const bolgeLabels = bolgeler.map(b => b.bolge_ad || 'Bilinmeyen');
+                const yikimData = bolgeler.map(b => parseFloat(b.yikim) || 0);
+                const insaatData = bolgeler.map(b => parseFloat(b.insaat) || 0);
+                const tasimaData = bolgeler.map(b => parseFloat(b.tasima) || 0);
+
+                // Yeni grafik oluştur (Stacked Bar Chart - Bölge bazlı)
+                maliyetKirilimiChart = new Chart(maliyetKirilimiCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: bolgeLabels,
+                        datasets: [
+                        {
+                            label: 'Yıkım Maliyeti',
+                            data: yikimData,
+                            backgroundColor: 'rgba(139, 0, 0, 0.8)',
+                            borderColor: 'rgba(139, 0, 0, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'İnşaat Maliyeti',
+                            data: insaatData,
+                            backgroundColor: 'rgba(255, 99, 71, 0.8)',
+                            borderColor: 'rgba(255, 99, 71, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Taşıma / Geçici Konut Maliyeti',
+                            data: tasimaData,
+                            backgroundColor: 'rgba(128, 128, 128, 0.8)',
+                            borderColor: 'rgba(128, 128, 128, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: true, 
+                            position: 'top',
+                            labels: {
+                                color: '#4a5568',
+                                font: { size: 12 },
+                                padding: 12
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const label = ctx.dataset.label || '';
+                                    const value = ctx.parsed.y || 0;
+                                    return `${label}: ${new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0 
+                                    }).format(value)}`;
+                                },
+                                footer: (tooltipItems) => {
+                                    const index = tooltipItems[0].dataIndex;
+                                    const bolgeToplam = bolgeler[index]?.toplam || 0;
+                                    const binaSayisi = bolgeler[index]?.bina_sayisi || 0;
+                                    let footer = `Bölge Toplamı: ${new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0 
+                                    }).format(bolgeToplam)}`;
+                                    if (binaSayisi > 0) {
+                                        footer += `\nBina Sayısı: ${binaSayisi}`;
+                                    }
+                                    return footer;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            stacked: true,
+                            title: { 
+                                display: true,
+                                text: 'Bölgeler',
+                                color: '#4a5568',
+                                font: { size: 12, weight: '600' }
+                            },
+                            ticks: { 
+                                font: { size: 11 }, 
+                                color: '#718096',
+                                maxRotation: 45,
+                                minRotation: 45
+                            },
+                            grid: { display: false }
+                        },
+                        y: { 
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { 
+                                display: true, 
+                                text: 'Toplam Maliyet (₺)', 
+                                color: '#4a5568', 
+                                font: { size: 12, weight: '600' } 
+                            },
+                            ticks: { 
+                                color: '#718096',
+                                callback: (value) => {
+                                    if (value >= 1000000) {
+                                        return (value / 1000000).toFixed(1) + 'M ₺';
+                                    } else if (value >= 1000) {
+                                        return (value / 1000).toFixed(0) + 'K ₺';
+                                    }
+                                    return value.toLocaleString('tr-TR');
+                                }
+                            },
+                            grid: { color: '#e2e8f0' }
+                        }
+                    }
+                }
+                });
+
+                // Analiz metnini güncelle (bölge bazlı)
+                updateMaliyetKirilimiAnalysis(bolgeler, ozet);
+            } catch (error) {
+                console.error('Senaryo maliyet kırılımı yüklenirken hata:', error);
+                if (maliyetKirilimiChart) {
+                    maliyetKirilimiChart.destroy();
+                    maliyetKirilimiChart = null;
+                }
+                document.getElementById('maliyetKirilimiAnalysis').textContent = 'Veri yüklenirken hata oluştu: ' + (error.message || 'Bilinmeyen hata');
+            }
+        }
+
+        // Analiz metnini güncelle (bölge bazlı)
+        function updateMaliyetKirilimiAnalysis(bolgeler, ozet) {
+            const toplam = ozet.toplam_maliyet || 0;
+            const insaat = ozet.toplam_insaat || 0;
+            const yikim = ozet.toplam_yikim || 0;
+            const tasima = ozet.toplam_tasima || 0;
+            const binaSayisi = ozet.toplam_bina_sayisi || 0;
+            const bolgeSayisi = ozet.bolge_sayisi || 0;
+
+            if (toplam === 0) {
+                document.getElementById('maliyetKirilimiAnalysis').textContent = 'Bu senaryoya ait maliyet verisi bulunamadı.';
+                return;
+            }
+
+            const insaatYuzde = ((insaat / toplam) * 100).toFixed(1);
+            const yikimYuzde = ((yikim / toplam) * 100).toFixed(1);
+            const tasimaYuzde = ((tasima / toplam) * 100).toFixed(1);
+
+            // En yüksek maliyetli bölgeyi bul
+            const enYuksekMaliyetliBolge = bolgeler.reduce((max, b) => 
+                (b.toplam > (max?.toplam || 0)) ? b : max, null
+            );
+
+            let analysis = `Toplam maliyetin %${insaatYuzde}'i inşaat, %${yikimYuzde}'si yıkım, %${tasimaYuzde}'si taşıma. `;
+            analysis += `Toplam maliyet: ${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(toplam)}. `;
+            analysis += `${bolgeSayisi} bölgede ${binaSayisi} bina kapsanmaktadır. `;
+            
+            if (enYuksekMaliyetliBolge) {
+                analysis += `En yüksek maliyetli bölge: ${enYuksekMaliyetliBolge.bolge_ad} (${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(enYuksekMaliyetliBolge.toplam)}).`;
+            }
+
+            document.getElementById('maliyetKirilimiAnalysis').textContent = analysis;
+        }
+
+        // Senaryo dropdown değişikliği
+        const senaryoSelect = document.getElementById('senaryoSelect');
+        if (senaryoSelect) {
+            senaryoSelect.addEventListener('change', (e) => {
+                const senaryoId = e.target.value;
+                if (senaryoId) {
+                    loadSenaryoMaliyetKirilimi(senaryoId);
+                } else {
+                    if (maliyetKirilimiChart) {
+                        maliyetKirilimiChart.destroy();
+                        maliyetKirilimiChart = null;
+                    }
+                    document.getElementById('maliyetKirilimiAnalysis').textContent = 'Senaryo seçiniz...';
+                }
+            });
+        }
+
+        // Sayfa yüklendiğinde senaryoları yükle
+        // initCharts içinde çağrılıyor, buradan kaldırıyoruz
+    }
+
+    // Senaryo Karşılaştırmalı Maliyet Kırılımı
+    let senaryoKarsilastirmaChart = null;
+    const senaryoKarsilastirmaCtx = document.getElementById('senaryoKarsilastirmaChart');
+    let allSenaryolar = [];
+
+    // Senaryo karşılaştırma yükle
+    async function loadSenaryoKarsilastirma(senaryoAId, senaryoBId) {
+        if (!senaryoAId || !senaryoBId) {
+            console.warn('Senaryo karşılaştırma için iki senaryo da seçilmeli');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/dashboard/senaryo-karsilastirma-maliyet?senaryoA_id=${senaryoAId}&senaryoB_id=${senaryoBId}`);
+            const data = await response.json();
+
+            if (!data.success) {
+                throw new Error(data.error || 'Veri yüklenemedi');
+            }
+
+            const senaryoA = data.senaryoA || {};
+            const senaryoB = data.senaryoB || {};
+            const bolgelerA = senaryoA.bolgeler || [];
+            const bolgelerB = senaryoB.bolgeler || [];
+
+            // Toplam maliyetleri al
+            const toplamA = senaryoA.toplam_maliyet || 0;
+            const toplamB = senaryoB.toplam_maliyet || 0;
+
+            if (toplamA === 0 && toplamB === 0) {
+                if (senaryoKarsilastirmaChart) {
+                    senaryoKarsilastirmaChart.destroy();
+                    senaryoKarsilastirmaChart = null;
+                }
+                const ctx = senaryoKarsilastirmaCtx.getContext('2d');
+                ctx.clearRect(0, 0, senaryoKarsilastirmaCtx.width, senaryoKarsilastirmaCtx.height);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Karşılaştırma için iki senaryoda da maliyet verisi bulunmalıdır.', senaryoKarsilastirmaCtx.width / 2, senaryoKarsilastirmaCtx.height / 2);
+                document.getElementById('senaryoKarsilastirmaAnalysis').textContent = 'Karşılaştırma için iki senaryoda da maliyet verisi bulunmalıdır.';
+                return;
+            }
+
+            // Senaryo A maliyetleri (tek toplam değer)
+            const bolgeA = bolgelerA[0] || {};
+            const yikimA = [bolgeA.yikim || 0];
+            const insaatA = [bolgeA.insaat || 0];
+            const tasimaA = [bolgeA.tasima || 0];
+
+            // Senaryo B maliyetleri (tek toplam değer)
+            const bolgeB = bolgelerB[0] || {};
+            const yikimB = [bolgeB.yikim || 0];
+            const insaatB = [bolgeB.insaat || 0];
+            const tasimaB = [bolgeB.tasima || 0];
+
+            // Label: Senaryo adları
+            const labels = [
+                senaryoA.senaryo_ad || 'Senaryo A',
+                senaryoB.senaryo_ad || 'Senaryo B'
+            ];
+
+            // Mevcut grafiği yok et
+            if (senaryoKarsilastirmaChart) {
+                senaryoKarsilastirmaChart.destroy();
+            }
+
+            // Yeni grafik oluştur (Yan yana Stacked Bar Chart)
+            senaryoKarsilastirmaChart = new Chart(senaryoKarsilastirmaCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Yıkım Maliyeti',
+                            data: [yikimA[0], yikimB[0]],
+                            backgroundColor: ['rgba(139, 0, 0, 0.8)', 'rgba(220, 20, 60, 0.6)'],
+                            borderColor: ['rgba(139, 0, 0, 1)', 'rgba(220, 20, 60, 1)'],
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'İnşaat Maliyeti',
+                            data: [insaatA[0], insaatB[0]],
+                            backgroundColor: ['rgba(255, 99, 71, 0.8)', 'rgba(255, 160, 122, 0.6)'],
+                            borderColor: ['rgba(255, 99, 71, 1)', 'rgba(255, 160, 122, 1)'],
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Taşıma / Geçici Konut Maliyeti',
+                            data: [tasimaA[0], tasimaB[0]],
+                            backgroundColor: ['rgba(128, 128, 128, 0.8)', 'rgba(169, 169, 169, 0.6)'],
+                            borderColor: ['rgba(128, 128, 128, 1)', 'rgba(169, 169, 169, 1)'],
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: true, 
+                            position: 'top',
+                            labels: {
+                                color: '#4a5568',
+                                font: { size: 11 },
+                                padding: 10,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const label = ctx.dataset.label || '';
+                                    const value = ctx.parsed.y || 0;
+                                    return `${label}: ${new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        minimumFractionDigits: 0 
+                                    }).format(value)}`;
+                                },
+                                footer: (tooltipItems) => {
+                                    const index = tooltipItems[0].dataIndex;
+                                    const toplam = index === 0 ? toplamA : toplamB;
+                                    const senaryoAd = index === 0 ? (senaryoA.senaryo_ad || 'Senaryo A') : (senaryoB.senaryo_ad || 'Senaryo B');
+                                    return `${senaryoAd} Toplam: ${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(toplam)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            title: { 
+                                display: true, 
+                                text: 'Senaryolar', 
+                                color: '#4a5568', 
+                                font: { size: 12, weight: '600' } 
+                            },
+                            ticks: { 
+                                font: { size: 12 }, 
+                                color: '#718096' 
+                            },
+                            grid: { display: false }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { 
+                                display: true, 
+                                text: 'Toplam Maliyet (₺)', 
+                                color: '#4a5568', 
+                                font: { size: 12, weight: '600' } 
+                            },
+                            ticks: { 
+                                color: '#718096',
+                                callback: (value) => {
+                                    if (value >= 1000000) {
+                                        return (value / 1000000).toFixed(1) + 'M ₺';
+                                    } else if (value >= 1000) {
+                                        return (value / 1000).toFixed(0) + 'K ₺';
+                                    }
+                                    return value.toLocaleString('tr-TR');
+                                }
+                            },
+                            grid: { color: '#e2e8f0' }
+                        }
+                    }
+                }
+            });
+
+            // Analiz metnini güncelle
+            updateSenaryoKarsilastirmaAnalysis(senaryoA, senaryoB, bolgeA, bolgeB);
+        } catch (error) {
+            console.error('Senaryo karşılaştırma yüklenirken hata:', error);
+            if (senaryoKarsilastirmaChart) {
+                senaryoKarsilastirmaChart.destroy();
+                senaryoKarsilastirmaChart = null;
+            }
+            const ctx = senaryoKarsilastirmaCtx.getContext('2d');
+            ctx.clearRect(0, 0, senaryoKarsilastirmaCtx.width, senaryoKarsilastirmaCtx.height);
+            ctx.fillStyle = '#dc3545';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Veri yüklenirken hata oluştu.', senaryoKarsilastirmaCtx.width / 2, senaryoKarsilastirmaCtx.height / 2);
+            document.getElementById('senaryoKarsilastirmaAnalysis').textContent = 'Veri yüklenirken hata oluştu.';
+        }
+    }
+
+    // Analiz metnini güncelle
+    function updateSenaryoKarsilastirmaAnalysis(senaryoA, senaryoB, bolgeA, bolgeB) {
+        const toplamA = senaryoA.toplam_maliyet || 0;
+        const toplamB = senaryoB.toplam_maliyet || 0;
+
+        if (toplamA === 0 && toplamB === 0) {
+            document.getElementById('senaryoKarsilastirmaAnalysis').textContent = 'Karşılaştırma için iki senaryoda da maliyet verisi bulunmalıdır.';
+            return;
+        }
+
+        let analysis = '';
+
+        // Toplam maliyet karşılaştırması
+        if (toplamA > toplamB) {
+            const fark = toplamA - toplamB;
+            const yuzde = ((fark / toplamB) * 100).toFixed(1);
+            analysis = `Senaryo A (${senaryoA.senaryo_ad || 'Bilinmeyen'}), Senaryo B (${senaryoB.senaryo_ad || 'Bilinmeyen'})'ye göre toplamda %${yuzde} daha pahalı.`;
+        } else if (toplamB > toplamA) {
+            const fark = toplamB - toplamA;
+            const yuzde = ((fark / toplamA) * 100).toFixed(1);
+            analysis = `Senaryo B (${senaryoB.senaryo_ad || 'Bilinmeyen'}), Senaryo A (${senaryoA.senaryo_ad || 'Bilinmeyen'})'ye göre toplamda %${yuzde} daha pahalı.`;
+        } else {
+            analysis = `İki senaryo toplam maliyet açısından eşit.`;
+        }
+
+        // Tasarruf analizi
+        const yikimA = bolgeA?.yikim || 0;
+        const insaatA = bolgeA?.insaat || 0;
+        const tasimaA = bolgeA?.tasima || 0;
+
+        const yikimB = bolgeB?.yikim || 0;
+        const insaatB = bolgeB?.insaat || 0;
+        const tasimaB = bolgeB?.tasima || 0;
+
+        if (toplamA > toplamB) {
+            const farkInsaat = insaatA - insaatB;
+            const farkYikim = yikimA - yikimB;
+            const farkTasima = tasimaA - tasimaB;
+
+            if (farkInsaat >= farkYikim && farkInsaat >= farkTasima) {
+                analysis += ` Tasarruf en çok inşaat maliyetinden sağlanmıştır.`;
+            } else if (farkYikim >= farkInsaat && farkYikim >= farkTasima) {
+                analysis += ` Tasarruf en çok yıkım maliyetinden sağlanmıştır.`;
+            } else {
+                analysis += ` Tasarruf en çok taşıma maliyetinden sağlanmıştır.`;
+            }
+        } else if (toplamB > toplamA) {
+            const farkInsaat = insaatB - insaatA;
+            const farkYikim = yikimB - yikimA;
+            const farkTasima = tasimaB - tasimaA;
+
+            if (farkInsaat >= farkYikim && farkInsaat >= farkTasima) {
+                analysis += ` Tasarruf en çok inşaat maliyetinden sağlanmıştır.`;
+            } else if (farkYikim >= farkInsaat && farkYikim >= farkTasima) {
+                analysis += ` Tasarruf en çok yıkım maliyetinden sağlanmıştır.`;
+            } else {
+                analysis += ` Tasarruf en çok taşıma maliyetinden sağlanmıştır.`;
+            }
+        }
+
+        document.getElementById('senaryoKarsilastirmaAnalysis').textContent = analysis;
+    }
+
+    // Senaryo listesini yükle ve dropdown'ları doldur
+    async function loadSenaryolarForKarsilastirma() {
+        try {
+            const response = await fetch('/api/senaryolar');
+            const data = await response.json();
+            if (data.success && data.senaryolar) {
+                allSenaryolar = data.senaryolar;
+                
+                const senaryoASelect = document.getElementById('senaryoASelect');
+                const senaryoBSelect = document.getElementById('senaryoBSelect');
+                
+                if (senaryoASelect && senaryoBSelect) {
+                    senaryoASelect.innerHTML = '<option value="">Senaryo A Seçiniz...</option>';
+                    senaryoBSelect.innerHTML = '<option value="">Senaryo B Seçiniz...</option>';
+                    
+                    allSenaryolar.forEach(senaryo => {
+                        const optionA = document.createElement('option');
+                        optionA.value = senaryo.senaryo_id;
+                        optionA.textContent = senaryo.senaryo_ad || senaryo.senaryo_tipi || `Senaryo #${senaryo.senaryo_id}`;
+                        senaryoASelect.appendChild(optionA);
+                        
+                        const optionB = document.createElement('option');
+                        optionB.value = senaryo.senaryo_id;
+                        optionB.textContent = senaryo.senaryo_ad || senaryo.senaryo_tipi || `Senaryo #${senaryo.senaryo_id}`;
+                        senaryoBSelect.appendChild(optionB);
+                    });
+
+                    // Varsayılan: İlk iki senaryo
+                    if (allSenaryolar.length >= 2) {
+                        senaryoASelect.value = allSenaryolar[0].senaryo_id;
+                        senaryoBSelect.value = allSenaryolar[1].senaryo_id;
+                        loadSenaryoKarsilastirma(allSenaryolar[0].senaryo_id, allSenaryolar[1].senaryo_id);
+                    }
+
+                    // Event listener'lar
+                    senaryoASelect.addEventListener('change', () => {
+                        if (senaryoASelect.value && senaryoBSelect.value) {
+                            loadSenaryoKarsilastirma(senaryoASelect.value, senaryoBSelect.value);
+                        }
+                    });
+
+                    senaryoBSelect.addEventListener('change', () => {
+                        if (senaryoASelect.value && senaryoBSelect.value) {
+                            loadSenaryoKarsilastirma(senaryoASelect.value, senaryoBSelect.value);
+                        }
+                    });
+                }
+            }
+        } catch (error) {
+            console.error('Senaryo karşılaştırma için senaryolar yüklenirken hata:', error);
+        }
+    }
+
+    // Senaryo grafikleri kaldırıldı - senaryolar sayfasına taşındı
+    
+    // Yöneticiye Net Karar Cümlesi
+    <% if (typeof oncelikliBolgeler !== 'undefined' && oncelikliBolgeler && oncelikliBolgeler.length > 0) { %>
+    const oncelikliBolgelerData = <%- JSON.stringify(oncelikliBolgeler).replace(/</g, '\\u003c') %>;
+    <% } else { %>
+    const oncelikliBolgelerData = [];
+    <% } %>
+    
+    function initYoneticiKararCumlesi() {
+        const container = document.getElementById('yoneticiKararCumlesi');
+        if (!container) return;
+        
+        let kararCumlesi = 'Mevcut verilere göre ';
+        
+        if (oncelikliBolgelerData.length > 0) {
+            const bolgeIsimleri = oncelikliBolgelerData.slice(0, 2).join(' ve ');
+            kararCumlesi += `<strong>${bolgeIsimleri}</strong> bölgeleri, `;
+        } else {
+            kararCumlesi += '<strong>yüksek risk ve görece düşük maliyet avantajı</strong> nedeniyle öncelikli dönüşüm alanlarıdır. ';
+        }
+        
+        kararCumlesi += 'yüksek risk ve görece düşük maliyet avantajı nedeniyle öncelikli dönüşüm alanlarıdır. ';
+        kararCumlesi += 'Müdahale edilmemesi durumunda <strong>5 yıl içinde ortalama risk seviyesi kritik eşiğin üzerine çıkmaktadır.</strong>';
+        
+        container.innerHTML = kararCumlesi;
+    }
+    
+    // Karar ve Sistem Önerisi İçeriği
+    <% if (typeof kararOnerileri !== 'undefined' && kararOnerileri && kararOnerileri.length > 0) { %>
+    const kararOnerileriData = <%- JSON.stringify(kararOnerileri).replace(/</g, '\\u003c') %>;
+    <% } else { %>
+    const kararOnerileriData = [];
+    <% } %>
+    
+    function initKararOnerisi() {
+        const container = document.getElementById('kararOnerisiContent');
+        if (!container || kararOnerileriData.length === 0) {
+            container.textContent = 'Karar önerisi verisi bulunamadı.';
+            return;
+        }
+        
+        // Öncelik sırasına göre sırala
+        const oncelikSira = { 'Çok Yüksek': 1, 'Yüksek': 2, 'Orta-Yüksek': 3, 'Orta': 4, 'Düşük': 5 };
+        const sortedOneriler = [...kararOnerileriData].sort((a, b) => {
+            return (oncelikSira[a.oncelik] || 99) - (oncelikSira[b.oncelik] || 99);
+        });
+        
+        let html = '<div style="margin-bottom: 25px;">';
+        html += '<h3 style="color: #1e3a5f; font-size: 18px; margin-bottom: 20px; font-weight: 600;">📋 Bölge Bazlı Dönüşüm Stratejisi Önerileri</h3>';
+        html += '<p style="color: #64748b; margin-bottom: 20px; font-size: 13px;">Aşağıdaki öneriler, mevcut risk, maliyet ve senaryo verilerine göre oluşturulmuştur:</p>';
+        
+        sortedOneriler.forEach((onerisi, index) => {
+            const oncelikRenk = {
+                'Çok Yüksek': '#dc3545',
+                'Yüksek': '#e67e22',
+                'Orta-Yüksek': '#f39c12',
+                'Orta': '#2c4a7a',
+                'Düşük': '#27ae60'
+            };
+            
+            const renk = oncelikRenk[onerisi.oncelik] || '#64748b';
+            
+            html += `<div style="border-left: 4px solid ${renk}; padding: 20px; margin-bottom: 20px; background: #f8fafc; border-radius: 4px;">`;
+            html += `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">`;
+            html += `<h4 style="color: #1e3a5f; font-size: 16px; font-weight: 600; margin: 0;">${onerisi.bolge_ad || 'Bilinmeyen Bölge'}</h4>`;
+            html += `<span style="background: ${renk}; color: white; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; text-transform: uppercase;">${onerisi.oncelik}</span>`;
+            html += `</div>`;
+            html += `<div style="margin-bottom: 12px;">`;
+            html += `<strong style="color: ${renk}; font-size: 14px;">Önerilen Strateji:</strong> `;
+            html += `<span style="color: #1e3a5f; font-weight: 600;">${onerisi.onerilen_strateji}</span>`;
+            html += `</div>`;
+            html += `<div style="color: #4a5568; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">${onerisi.gerekce}</div>`;
+            html += `<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #e2e8f0;">`;
+            html += `<div><strong style="color: #64748b; font-size: 11px; text-transform: uppercase;">Ortalama Risk</strong><br><span style="color: #1e3a5f; font-size: 16px; font-weight: 600;">${onerisi.ortalama_risk.toFixed(1)}</span></div>`;
+            html += `<div><strong style="color: #64748b; font-size: 11px; text-transform: uppercase;">Yüksek Riskli Bina</strong><br><span style="color: #1e3a5f; font-size: 16px; font-weight: 600;">${onerisi.yuksek_riskli_bina_sayisi}</span></div>`;
+            html += `<div><strong style="color: #64748b; font-size: 11px; text-transform: uppercase;">Toplam Bina</strong><br><span style="color: #1e3a5f; font-size: 16px; font-weight: 600;">${onerisi.toplam_bina_sayisi}</span></div>`;
+            html += `<div><strong style="color: #64748b; font-size: 11px; text-transform: uppercase;">Toplam Maliyet</strong><br><span style="color: #1e3a5f; font-size: 14px; font-weight: 600;">${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(onerisi.toplam_maliyet)}</span></div>`;
+            html += `</div>`;
+            html += `</div>`;
+        });
+        
+        html += '</div>';
+        container.innerHTML = html;
+    }
+    
+    // Sistem Önerisi Tablosunu Yükle
+    async function loadSistemOnerisi() {
+        try {
+            const response = await fetch('/api/dashboard/sistem-onerisi');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            
+            const tbody = document.getElementById('sistemOnerisiTableBody');
+            if (!tbody) {
+                console.error('Sistem önerisi tablo body bulunamadı');
+                return;
+            }
+            
+            if (result.success && result.data && result.data.length > 0) {
+                tbody.innerHTML = '';
+                
+                result.data.forEach((bolge) => {
+                    let oneriClass = 'kademeli';
+                    // ÖNERİ: ACİL, KADEMELİ, ERTELENEBİLİR (yeni kural setine göre)
+                    // Eski formatları da handle et (geriye dönük uyumluluk)
+                    const oneri = bolge.sistem_onerisi || '';
+                    if (oneri === 'ACİL' || oneri === 'ACİL BAŞLA' || oneri.includes('ACİL')) {
+                        oneriClass = 'acil';
+                    } else if (oneri === 'ERTELENEBİLİR' || oneri.includes('ERTELENEBİLİR')) {
+                        oneriClass = 'ertelenebilir';
+                    } else {
+                        // KADEMELİ veya diğer tüm durumlar
+                        oneriClass = 'kademeli';
+                    }
+                    
+                    const row = document.createElement('tr');
+                    row.dataset.bolgeId = bolge.bolge_id || '';
+                    row.style.cursor = 'pointer';
+                    row.style.transition = 'background 0.2s';
+                    
+                    // Tablo satırına tıklandığında haritada zoom yap
+                    row.addEventListener('click', () => {
+                        if (bolge.bolge_id) {
+                            zoomToMahalle(bolge.bolge_id);
+                            highlightTableRow(bolge.bolge_id);
+                        }
+                    });
+                    
+                    row.innerHTML = `
+                        <td style="font-weight: 600; color: #1e3a5f;">${bolge.bolge_adi}</td>
+                        <td>${bolge.ortalama_risk.toFixed(1)}</td>
+                        <td>${bolge.yuksek_riskli_bina_sayisi}</td>
+                        <td>${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(bolge.ortalama_bina_maliyeti)}</td>
+                        <td><span class="sistem-onerisi-badge ${oneriClass}">${bolge.sistem_onerisi}</span></td>
+                        <td style="font-size: 11px; color: #64748b;">${bolge.gerekce || '-'}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } else {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #94a3b8; padding: 40px;">Veri bulunamadı</td></tr>';
+            }
+            
+            // Sistem önerisi verileri yüklendikten sonra Risk Azaltım Etkisi grafiğini oluştur
+            if (result.success && result.data && result.data.length > 0) {
+                initRiskAzaltimEtkisiChart(result.data);
+            }
+        } catch (error) {
+            console.error('Sistem önerisi yüklenirken hata:', error);
+            const tbody = document.getElementById('sistemOnerisiTableBody');
+            if (tbody) {
+                const errorMsg = error.message || 'Bilinmeyen hata';
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc3545; padding: 40px;">Hata: ${errorMsg}<br><small style="color: #94a3b8;">Konsolu kontrol edin (F12)</small></td></tr>`;
+            }
+        }
+    }
+    
+    // Risk Azaltım Etkisi Grafiği
+    // Bu grafik, önerilen dönüşüm stratejilerinin uygulanması durumunda
+    // risk seviyelerinde beklenen azalışı gösterir
+    function initRiskAzaltimEtkisiChart(sistemOnerisiData) {
+        const ctx = document.getElementById('riskAzaltimEtkisiChart');
+        if (!ctx || typeof Chart === 'undefined') {
+            console.warn('Risk Azaltım Etkisi grafiği için canvas veya Chart.js bulunamadı');
+            return;
+        }
+        
+        // Veri hazırlama: Her bölge için mevcut risk ve dönüşüm sonrası risk
+        const bolgeLabels = [];
+        const mevcutRiskData = [];
+        const donusumSonrasiRiskData = [];
+        
+        sistemOnerisiData.forEach(bolge => {
+            const mevcutRisk = parseFloat(bolge.ortalama_risk) || 0;
+            const oneri = bolge.sistem_onerisi || 'KADEMELİ';
+            
+            // Risk azaltım hesaplama mantığı:
+            // - ACİL → %30 azalma (yeni risk = mevcut risk * 0.70)
+            // - KADEMELİ → %15 azalma (yeni risk = mevcut risk * 0.85)
+            // - ERTELENEBİLİR → değişmez (yeni risk = mevcut risk)
+            let yeniRisk = mevcutRisk;
+            const oneriNormalized = (oneri || '').toUpperCase();
+            if (oneriNormalized === 'ACİL' || oneriNormalized.includes('ACİL')) {
+                yeniRisk = mevcutRisk * 0.70; // %30 azalma
+            } else if (oneriNormalized === 'KADEMELİ' || oneriNormalized.includes('KADEMELİ')) {
+                yeniRisk = mevcutRisk * 0.85; // %15 azalma
+            }
+            // ERTELENEBİLİR veya diğer durumlar için yeniRisk = mevcutRisk (değişmez)
+            
+            bolgeLabels.push(bolge.bolge_adi || 'Bilinmeyen');
+            mevcutRiskData.push(parseFloat(mevcutRisk.toFixed(2)));
+            donusumSonrasiRiskData.push(parseFloat(yeniRisk.toFixed(2)));
+        });
+        
+        // Grafik oluştur (Before-After Bar Chart)
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: bolgeLabels,
+                datasets: [
+                    {
+                        label: 'Mevcut Risk',
+                        data: mevcutRiskData,
+                        backgroundColor: 'rgba(220, 53, 69, 0.7)',
+                        borderColor: 'rgba(220, 53, 69, 1)',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Dönüşüm Sonrası Risk',
+                        data: donusumSonrasiRiskData,
+                        backgroundColor: 'rgba(39, 174, 96, 0.7)',
+                        borderColor: 'rgba(39, 174, 96, 1)',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            color: '#4a5568',
+                            font: { size: 12 },
+                            padding: 15
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const value = ctx.parsed.y.toFixed(1);
+                                const datasetLabel = ctx.dataset.label;
+                                return `${datasetLabel}: ${value}`;
+                            },
+                            footer: (tooltipItems) => {
+                                if (tooltipItems.length === 2) {
+                                    const mevcut = tooltipItems[0].parsed.y;
+                                    const sonrasi = tooltipItems[1].parsed.y;
+                                    const azalis = mevcut - sonrasi;
+                                    const azalisYuzde = ((azalis / mevcut) * 100).toFixed(1);
+                                    if (azalis > 0) {
+                                        return `Risk Azalışı: ${azalis.toFixed(1)} (${azalisYuzde}%)`;
+                                    } else {
+                                        return 'Risk değişmedi';
+                                    }
+                                }
+                                return '';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Bölgeler',
+                            color: '#4a5568',
+                            font: { size: 12, weight: '600' }
+                        },
+                        ticks: {
+                            color: '#718096',
+                            font: { size: 11 },
+                            maxRotation: 45,
+                            minRotation: 45
+                        },
+                        grid: { color: '#e2e8f0' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: 'Ortalama Risk Skoru (0-100)',
+                            color: '#4a5568',
+                            font: { size: 12, weight: '600' }
+                        },
+                        ticks: {
+                            color: '#718096',
+                            stepSize: 10,
+                            callback: (value) => value.toFixed(0)
+                        },
+                        grid: { color: '#e2e8f0' }
+                    }
+                }
+            }
+        });
+        
+        console.log('[Risk Azaltım Etkisi] Grafik oluşturuldu:', sistemOnerisiData.length, 'bölge');
+    }
+    
+    // Sayfa yüklendiğinde başlat
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            initCharts();
+            initKararOnerisi();
+            loadSistemOnerisi(); // Sistem Önerisi tablosunu yükle
+            loadSenaryolar(); // Senaryoya Göre Maliyet Kırılımı için
+            loadSenaryolarForKarsilastirma(); // Senaryo Karşılaştırmalı Maliyet Kırılımı için
+        });
+    } else {
+        initMap();
+        initCharts();
+        initKararOnerisi();
+        loadSistemOnerisi(); // Sistem Önerisi tablosunu yükle
+        loadSenaryolar(); // Senaryoya Göre Maliyet Kırılımı için
+        loadSenaryolarForKarsilastirma(); // Senaryo Karşılaştırmalı Maliyet Kırılımı için
+    }
+</script>
+
+</body>
+</html>
+

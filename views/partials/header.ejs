@@ -1,0 +1,98 @@
+<!-- Mobil Hamburger Butonu -->
+<button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Menüyü Aç">
+    <span></span>
+    <span></span>
+    <span></span>
+</button>
+
+<!-- Sidebar Overlay (Mobil için) -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- Sidebar Navigation -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo-container">
+            <h2 class="sidebar-logo">KDS</h2>
+            <p class="sidebar-logo-subtitle">Karar Destek Sistemi</p>
+        </div>
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Menüyü Aç/Kapat">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <button class="sidebar-close" id="sidebarClose" aria-label="Menüyü Kapat">×</button>
+    </div>
+    <nav class="sidebar-nav">
+        <!-- Genel Grubu -->
+        <div class="nav-group">
+            <ul>
+                <li>
+                    <a href="/analiz/dashboard" class="nav-link active">
+                        <span class="nav-icon">📊</span>
+                        <span class="nav-text">Dashboard</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Veri Girişi Grubu -->
+        <div class="nav-group">
+            <ul>
+                <li>
+                    <a href="/bolgeler" class="nav-link">
+                        <span class="nav-icon">📍</span>
+                        <span class="nav-text">Bölgeler</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/parseller" class="nav-link">
+                        <span class="nav-icon">🏘️</span>
+                        <span class="nav-text">Parseller</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/binalar" class="nav-link">
+                        <span class="nav-icon">🏢</span>
+                        <span class="nav-text">Binalar</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Analiz Grubu -->
+        <div class="nav-group">
+            <ul>
+                <li>
+                    <a href="/analiz/risk" class="nav-link">
+                        <span class="nav-icon">⚠️</span>
+                        <span class="nav-text">Risk Analizi</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/analiz/maliyet" class="nav-link">
+                        <span class="nav-icon">💰</span>
+                        <span class="nav-text">Maliyet Analizi</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/analiz/senaryo" class="nav-link">
+                        <span class="nav-icon">📋</span>
+                        <span class="nav-text">Senaryolar</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="nav-group" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1);">
+            <ul>
+                <li>
+                    <a href="/logout" class="nav-link" style="color: rgba(255, 255, 255, 0.7);">
+                        <span class="nav-icon">🚪</span>
+                        <span class="nav-text">Çıkış Yap</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+</aside>
+
+

@@ -1,0 +1,486 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="card">
+            <div class="card-header">Filtreler ve Bütçe Hesaplama</div>
+            <div class="card-body">
+                <form method="GET" action="/analiz/senaryo" class="d-flex gap-2 align-center flex-wrap">
+                    <div>
+                        <label for="bolge_id" class="form-label">Bölge:</label>
+                        <select name="bolge_id" id="bolge_id" class="form-select" style="max-width: 300px;">
+                        <option value="">Tüm Bölgeler</option>
+                            <% if (typeof bolgeler !== 'undefined' && bolgeler && bolgeler.length > 0) { %>
+                        <% bolgeler.forEach(bolge => { %>
+                            <option value="<%= bolge.bolgeler_id %>" 
+                                            <%= typeof selectedBolge !== 'undefined' && selectedBolge == bolge.bolgeler_id ? 'selected' : '' %>>
+                                <%= bolge.bolgeler_ad %>
+                            </option>
+                        <% }) %>
+                            <% } %>
+                    </select>
+                    </div>
+                    <div>
+                        <label for="butce" class="form-label">Bütçe (TL):</label>
+                        <input type="number" name="butce" id="butce" class="form-control" 
+                               placeholder="Bütçe giriniz" 
+                               value="<%= typeof butceHesaplama !== 'undefined' && butceHesaplama ? butceHesaplama.butce : '' %>"
+                               style="max-width: 200px;">
+                    </div>
+                    <div style="align-self: flex-end;">
+                        <button type="submit" class="btn btn-primary">Hesapla</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Erken vs Geç Dönüşüm Senaryosu -->
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 600;">1️⃣ Erken vs Geç Dönüşüm Senaryosu</h3>
+            </div>
+            <div class="card-body">
+                <div style="margin-bottom: 1.5rem;">
+                    <label for="erkenGecBolgeSecim" class="form-label" style="font-weight: 600; margin-bottom: 0.5rem; display: block;">
+                        Bölge Seçimi (Çoklu seçim yapabilirsiniz):
+                    </label>
+                    <select id="erkenGecBolgeSecim" multiple style="width: 100%; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.95rem; min-height: 120px;">
+                        <option value="">Tüm Bölgeler</option>
+                        <% if (typeof bolgeler !== 'undefined' && bolgeler && bolgeler.length > 0) { %>
+                            <% bolgeler.forEach(bolge => { %>
+                                <option value="<%= bolge.bolgeler_id %>" 
+                                        <%= typeof selectedBolge !== 'undefined' && selectedBolge == bolge.bolgeler_id ? 'selected' : '' %>>
+                                    <%= bolge.bolgeler_ad %>
+                                </option>
+                            <% }) %>
+                        <% } %>
+                    </select>
+                    <small style="color: #666; margin-top: 0.5rem; display: block;">
+                        Ctrl (veya Cmd) tuşuna basılı tutarak birden fazla bölge seçebilirsiniz. Hiçbir şey seçilmezse tüm bölgeler gösterilir.
+                    </small>
+                </div>
+                
+                <div id="erkenGecSenaryoLoading" style="text-align: center; padding: 2rem; color: #64748b; display: none;">
+                    Grafik yükleniyor...
+                </div>
+                
+                <div id="erkenGecSenaryoError" style="display: none; text-align: center; padding: 2rem; color: #dc3545;">
+                    Bu analiz için yeterli veri bulunmamaktadır.
+                </div>
+                
+                <div style="position: relative; height: 400px; margin-bottom: 1rem;">
+                    <canvas id="erkenGecSenaryoChart"></canvas>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 6px; border-left: 4px solid #dc3545; margin-top: 1rem;">
+                    <strong>Karar Desteği:</strong> Geç müdahale durumunda hem risk hem maliyet artmaktadır. Bu senaryo zaman faktörünün karar üzerindeki etkisini gösterir.
+                </div>
+            </div>
+        </div>
+
+        <!-- Bütçe Hesaplama Sonuçları -->
+        <% if (typeof butceHesaplama !== 'undefined' && butceHesaplama) { %>
+            <div class="card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-top: 20px;">
+                <div class="card-header" style="background: transparent; border: none; color: white;">
+                    <h3 style="margin: 0;">💰 Bütçe Analizi Sonuçları</h3>
+                </div>
+                <div class="card-body">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                        <div>
+                            <p style="margin: 0; opacity: 0.9; font-size: 14px;">Girilen Bütçe</p>
+                            <h2 style="margin: 5px 0;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(butceHesaplama.butce) %></h2>
+                        </div>
+                        <div>
+                            <p style="margin: 0; opacity: 0.9; font-size: 14px;">Ortalama Bina Maliyeti</p>
+                            <h2 style="margin: 5px 0;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(butceHesaplama.ortalamaBinaMaliyeti) %></h2>
+                        </div>
+                        <div>
+                            <p style="margin: 0; opacity: 0.9; font-size: 14px;">Dönüştürülebilir Bina Sayısı</p>
+                            <h2 style="margin: 5px 0; color: #ffd700;"><%= butceHesaplama.donusturulebilirBinaSayisi %> bina</h2>
+                        </div>
+                        <div>
+                            <p style="margin: 0; opacity: 0.9; font-size: 14px;">Kullanılacak Maliyet</p>
+                            <h2 style="margin: 5px 0;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(butceHesaplama.kullanilacakMaliyet) %></h2>
+                        </div>
+                        <div>
+                            <p style="margin: 0; opacity: 0.9; font-size: 14px;">Kalan Bütçe</p>
+                            <h2 style="margin: 5px 0; color: #90EE90;"><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(butceHesaplama.kalanButce) %></h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+
+        <!-- Ortalama Maliyet Bilgisi -->
+        <div class="card" style="margin-top: 20px;">
+            <div class="card-header">📊 Ortalama Bina Maliyeti Bilgisi</div>
+            <div class="card-body">
+                <p><strong>Ortalama Bina Dönüşüm Maliyeti:</strong> 
+                    <%= typeof ortalamaBinaMaliyeti !== 'undefined' ? new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(ortalamaBinaMaliyeti) : 'Hesaplanamadı' %>
+                </p>
+                <p><strong>Toplam Bina Sayısı:</strong> <%= typeof toplamBinaSayisi !== 'undefined' ? toplamBinaSayisi : 0 %> bina</p>
+                <p style="color: #666; font-size: 14px; margin-top: 10px;">
+                    <em>Bu değer, mevcut veritabanındaki tüm binaların ortalama dönüşüm maliyetini temsil eder. 
+                    Bütçe hesaplamaları bu ortalama değer üzerinden yapılmaktadır.</em>
+                </p>
+            </div>
+        </div>
+
+        <!-- Otomatik Senaryo Karşılaştırması -->
+        <% if (typeof otomatikSenaryolar !== 'undefined' && otomatikSenaryolar && otomatikSenaryolar.length > 0) { %>
+            <div class="card" style="margin-top: 20px;">
+                <div class="card-header">🔄 Otomatik Senaryo Karşılaştırması (Risk Eşiklerine Göre)</div>
+                <div class="card-body">
+                    <p style="margin-bottom: 15px; color: #666;">
+                        <strong>Açıklama:</strong> Sistem, farklı risk eşiklerine göre otomatik olarak senaryolar oluşturur ve her senaryo için toplam maliyeti hesaplar. 
+                        Bu sayede karar vericiler, farklı risk seviyelerindeki binaların dönüşüm maliyetlerini karşılaştırabilir.
+                    </p>
+                    <div style="overflow-x: auto;">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Senaryo Tipi</th>
+                                    <th>Risk Eşiği</th>
+                                    <th>Etkilenen Bina Sayısı</th>
+                                    <th>Ortalama Risk</th>
+                                    <th>Toplam Maliyet</th>
+                                    <th>Ortalama Bina Maliyeti</th>
+                                    <th>Maliyet Dağılımı</th>
+                                    <% if (typeof butceHesaplama !== 'undefined' && butceHesaplama) { %>
+                                        <th>Bütçe Karşılaştırması</th>
+                                    <% } %>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% otomatikSenaryolar.forEach(senaryo => { %>
+                                    <tr>
+                                        <td><strong><%= senaryo.senaryo_tipi %></strong></td>
+                                        <td>
+                                            <span class="badge badge-<%= senaryo.risk_esigi >= 80 ? 'danger' : senaryo.risk_esigi >= 60 ? 'warning' : 'info' %>">
+                                                ≥ <%= senaryo.risk_esigi %>
+                                            </span>
+                                        </td>
+                                        <td><%= senaryo.bina_sayisi %> bina</td>
+                                        <td><%= senaryo.ortalama_risk.toFixed(2) %></td>
+                                        <td>
+                                            <strong><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(senaryo.toplam_maliyet) %></strong>
+                                        </td>
+                                        <td><%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0 }).format(senaryo.ortalama_maliyet) %></td>
+                                        <td>
+                                            <small>
+                                                Yıkım: <%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', notation: 'compact' }).format(senaryo.toplam_yikim) %><br>
+                                                İnşaat: <%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', notation: 'compact' }).format(senaryo.toplam_insaat) %><br>
+                                                Taşıma: <%= new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', notation: 'compact' }).format(senaryo.toplam_tasima) %>
+                                            </small>
+                                        </td>
+                                        <% if (typeof butceHesaplama !== 'undefined' && butceHesaplama) { %>
+                                            <td>
+                                                <% 
+                                                    const butceYeterlilik = (butceHesaplama.butce / senaryo.toplam_maliyet) * 100;
+                                                    const butceYeterliMi = butceHesaplama.butce >= senaryo.toplam_maliyet;
+                                                %>
+                                                <% if (butceYeterliMi) { %>
+                                                    <span class="badge badge-success">✓ Yeterli</span><br>
+                                                    <small>%<%= butceYeterlilik.toFixed(1) %> kapsar</small>
+                                                <% } else { %>
+                                                    <span class="badge badge-danger">✗ Yetersiz</span><br>
+                                                    <small>%<%= butceYeterlilik.toFixed(1) %> kapsar</small>
+                                                <% } %>
+                                            </td>
+                                        <% } %>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+
+        <div class="card">
+            <div class="card-header">Senaryo Karşılaştırması</div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Senaryo Tipi</th>
+                            <th>Bölge</th>
+                            <th>Açıklama</th>
+                            <th>Öneri Skoru</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (senaryolar && senaryolar.length > 0) { %>
+                            <% senaryolar.forEach(senaryo => { %>
+                                <tr>
+                                    <td><strong><%= senaryo.senaryo_tipi %></strong></td>
+                                    <td><%= senaryo.bolgeler_ad || '-' %></td>
+                                    <td>
+                                        <% if (senaryo.aciklama && senaryo.aciklama.trim()) { %>
+                                            <%= senaryo.aciklama.length > 100 ? senaryo.aciklama.substring(0, 100) + '...' : senaryo.aciklama %>
+                                        <% } else { %>
+                                            <span style="color: #999; font-style: italic;">Açıklama bulunmuyor</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-<%= (senaryo.oneri_skoru || 0) >= 70 ? 'success' : (senaryo.oneri_skoru || 0) >= 50 ? 'warning' : 'danger' %>">
+                                            <%= senaryo.oneri_skoru || 0 %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="/senaryo/<%= senaryo.senaryo_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="5" class="text-center">Senaryo bulunamadı</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+
+    <script>
+        // Chart.js yüklenene kadar bekle
+        function waitForChart(callback) {
+            if (typeof Chart !== 'undefined') {
+                callback();
+            } else {
+                setTimeout(() => waitForChart(callback), 100);
+            }
+        }
+
+        let erkenGecSenaryoChart = null;
+
+        // Bölge seçimine göre veri yükle
+        async function loadErkenGecSenaryoData(bolgeIds) {
+            const loadingEl = document.getElementById('erkenGecSenaryoLoading');
+            const errorEl = document.getElementById('erkenGecSenaryoError');
+            const containerEl = document.getElementById('erkenGecSenaryoChart').parentElement;
+            
+            if (loadingEl) loadingEl.style.display = 'block';
+            if (errorEl) errorEl.style.display = 'none';
+            if (containerEl) containerEl.style.display = 'none';
+            
+            try {
+                const bolgeIdsParam = bolgeIds && bolgeIds.length > 0 ? bolgeIds.join(',') : '';
+                const response = await fetch(`/api/senaryo/erken-gec-senaryo?bolge_ids=${bolgeIdsParam}`);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    
+                    if (result.success && result.data && result.data.length > 0) {
+                        if (loadingEl) loadingEl.style.display = 'none';
+                        if (containerEl) containerEl.style.display = 'block';
+                        initErkenGecSenaryoChart(result.data);
+                    } else {
+                        if (loadingEl) loadingEl.style.display = 'none';
+                        if (errorEl) errorEl.style.display = 'block';
+                    }
+                } else {
+                    if (loadingEl) loadingEl.style.display = 'none';
+                    if (errorEl) errorEl.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('[Erken Geç Senaryo] Hata:', error);
+                if (loadingEl) loadingEl.style.display = 'none';
+                if (errorEl) errorEl.style.display = 'block';
+            }
+        }
+
+        // Erken vs Geç Dönüşüm Senaryosu Grafiği
+        function initErkenGecSenaryoChart(erkenGecSenaryo) {
+            const ctx = document.getElementById('erkenGecSenaryoChart');
+            if (!ctx) return;
+
+            if (!erkenGecSenaryo || erkenGecSenaryo.length === 0) {
+                const errorEl = document.getElementById('erkenGecSenaryoError');
+                if (errorEl) errorEl.style.display = 'block';
+                return;
+            }
+
+            // Mevcut grafiği yok et
+            if (erkenGecSenaryoChart) {
+                erkenGecSenaryoChart.destroy();
+            }
+
+            const labels = erkenGecSenaryo.map(s => s.senaryo);
+            const riskValues = erkenGecSenaryo.map(s => Number(s.toplam_risk) || 0);
+            const maliyetValues = erkenGecSenaryo.map(s => Number(s.toplam_maliyet) || 0);
+
+            // İki y ekseni için grouped bar chart
+            erkenGecSenaryoChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Toplam Risk',
+                            data: riskValues,
+                            backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                            borderColor: 'rgba(220, 53, 69, 1)',
+                            borderWidth: 2,
+                            yAxisID: 'y-risk'
+                        },
+                        {
+                            label: 'Toplam Maliyet (₺)',
+                            data: maliyetValues,
+                            backgroundColor: 'rgba(0, 123, 255, 0.8)',
+                            borderColor: 'rgba(0, 123, 255, 1)',
+                            borderWidth: 2,
+                            yAxisID: 'y-maliyet'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                padding: 15,
+                                font: {
+                                    size: 12,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.dataset.label || '';
+                                    let value = Number(context.parsed.y) || 0;
+                                    
+                                    if (label.includes('Maliyet')) {
+                                        value = new Intl.NumberFormat('tr-TR', { 
+                                            style: 'currency', 
+                                            currency: 'TRY', 
+                                            minimumFractionDigits: 0, 
+                                            maximumFractionDigits: 0 
+                                        }).format(value);
+                                    } else {
+                                        value = value.toFixed(2);
+                                    }
+                                    
+                                    return `${label}: ${value}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        'y-risk': {
+                            type: 'linear',
+                            position: 'left',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Toplam Risk',
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                },
+                                color: 'rgba(220, 53, 69, 1)'
+                            },
+                            ticks: {
+                                color: 'rgba(220, 53, 69, 1)'
+                            },
+                            grid: {
+                                color: 'rgba(220, 53, 69, 0.1)'
+                            }
+                        },
+                        'y-maliyet': {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Toplam Maliyet (₺)',
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                },
+                                color: 'rgba(0, 123, 255, 1)'
+                            },
+                            ticks: {
+                                color: 'rgba(0, 123, 255, 1)',
+                                callback: function(value) {
+                                    return new Intl.NumberFormat('tr-TR', { 
+                                        style: 'currency', 
+                                        currency: 'TRY', 
+                                        notation: 'compact',
+                                        minimumFractionDigits: 0, 
+                                        maximumFractionDigits: 0 
+                                    }).format(value);
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Senaryo',
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Bölge seçimi değiştiğinde grafiği güncelle
+        const erkenGecBolgeSecim = document.getElementById('erkenGecBolgeSecim');
+        if (erkenGecBolgeSecim) {
+            erkenGecBolgeSecim.addEventListener('change', function() {
+                const selectedIds = Array.from(this.selectedOptions)
+                    .map(option => option.value)
+                    .filter(id => id !== '');
+                loadErkenGecSenaryoData(selectedIds);
+            });
+        }
+
+        // Sayfa yüklendiğinde grafikleri başlat
+        waitForChart(() => {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => {
+                    setTimeout(() => {
+                        // İlk yüklemede tüm bölgeler için veri yükle
+                        loadErkenGecSenaryoData([]);
+                    }, 200);
+                });
+            } else {
+                setTimeout(() => {
+                    // İlk yüklemede tüm bölgeler için veri yükle
+                    loadErkenGecSenaryoData([]);
+                }, 200);
+            }
+        });
+    </script>
+</body>
+</html>
+
+

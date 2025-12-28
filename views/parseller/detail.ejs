@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title">Parsel: <%= parsel.ada_no %>/<%= parsel.parsel_no %></h1>
+            <div class="action-buttons">
+                <a href="/parseller/<%= parsel.parsel_id %>/edit" class="btn btn-warning">Düzenle</a>
+                <a href="/parseller" class="btn btn-primary">Geri Dön</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Parsel Bilgileri</div>
+            <div class="card-body">
+                <table class="table">
+                    <tr>
+                        <th width="200">Bölge</th>
+                        <td><%= parsel.bolgeler_ad || '-' %> (<%= parsel.il %>, <%= parsel.ilce %>)</td>
+                    </tr>
+                    <tr>
+                        <th>Ada No</th>
+                        <td><%= parsel.ada_no %></td>
+                    </tr>
+                    <tr>
+                        <th>Parsel No</th>
+                        <td><%= parsel.parsel_no %></td>
+                    </tr>
+                    <tr>
+                        <th>Yüzölçümü</th>
+                        <td><%= parsel.yuzolcumu_m2 %> m²</td>
+                    </tr>
+                    <tr>
+                        <th>İmar Durumu</th>
+                        <td>
+                            <%
+                                const imarDurumu = parsel.imar_durumu || '-';
+                                let imarClass = 'secondary';
+                                let imarIcon = '';
+                                
+                                if (imarDurumu.toLowerCase().includes('mesken') || imarDurumu.toLowerCase().includes('konut')) {
+                                    imarClass = 'success';
+                                    imarIcon = '🏠';
+                                } else if (imarDurumu.toLowerCase().includes('ticari') || imarDurumu.toLowerCase().includes('işyeri')) {
+                                    imarClass = 'info';
+                                    imarIcon = '🏪';
+                                } else if (imarDurumu.toLowerCase().includes('karma')) {
+                                    imarClass = 'warning';
+                                    imarIcon = '🏢';
+                                } else if (imarDurumu.toLowerCase().includes('sanayi') || imarDurumu.toLowerCase().includes('endüstri')) {
+                                    imarClass = 'danger';
+                                    imarIcon = '🏭';
+                                }
+                            %>
+                            <span class="badge badge-<%= imarClass %>" style="font-size: 1rem; padding: 0.5rem 1rem;">
+                                <%= imarIcon %> <%= imarDurumu %>
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Önerilen Senaryo -->
+        <% if (onerilenSenaryo) { %>
+            <div class="card" style="margin-top: 1.5rem; border-left: 4px solid #007bff;">
+                <div class="card-header" style="background-color: #f8f9fa;">
+                    <strong>📋 Önerilen Dönüşüm Senaryosu</strong>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th width="200">Senaryo Tipi</th>
+                            <td><strong><%= onerilenSenaryo.senaryo_tipi %></strong></td>
+                        </tr>
+                        <% if (onerilenSenaryo.aciklama) { %>
+                            <tr>
+                                <th>Açıklama</th>
+                                <td><%= onerilenSenaryo.aciklama %></td>
+                            </tr>
+                        <% } %>
+                        <tr>
+                            <th>Öneri Skoru</th>
+                            <td>
+                                <span class="badge badge-primary" style="font-size: 1rem; padding: 0.5rem 1rem;">
+                                    <%= parseFloat(onerilenSenaryo.oneri_skoru || 0).toFixed(2) %> / 100
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Bölge</th>
+                            <td><%= onerilenSenaryo.bolgeler_ad || '-' %></td>
+                        </tr>
+                    </table>
+                    <div class="mt-3">
+                        <a href="/senaryolar/<%= onerilenSenaryo.senaryo_id %>" class="btn btn-primary">Senaryo Detayları</a>
+                    </div>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="card" style="margin-top: 1.5rem; border-left: 4px solid #6c757d;">
+                <div class="card-header" style="background-color: #f8f9fa;">
+                    <strong>📋 Önerilen Dönüşüm Senaryosu</strong>
+                </div>
+                <div class="card-body">
+                    <p style="color: #6c757d; margin: 0;">Bu bölge için henüz bir senaryo tanımlanmamış.</p>
+                </div>
+            </div>
+        <% } %>
+
+        <!-- Tahmini Maliyet -->
+        <% if (toplamMaliyet && parseFloat(toplamMaliyet.toplam_maliyet) > 0) { %>
+            <div class="card" style="margin-top: 1.5rem; border-left: 4px solid #28a745;">
+                <div class="card-header" style="background-color: #f8f9fa;">
+                    <strong>💰 Parsel Bazlı Tahmini Maliyet</strong>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th width="250">Toplam Maliyet</th>
+                            <td>
+                                <strong style="font-size: 1.25rem; color: #28a745;">
+                                    <%= parseFloat(toplamMaliyet.toplam_maliyet || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) %> TL
+                                </strong>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Yıkım Maliyeti</th>
+                            <td><%= parseFloat(toplamMaliyet.toplam_yikim || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) %> TL</td>
+                        </tr>
+                        <tr>
+                            <th>İnşaat Maliyeti</th>
+                            <td><%= parseFloat(toplamMaliyet.toplam_insaat || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) %> TL</td>
+                        </tr>
+                        <tr>
+                            <th>Taşıma / Geçici Konut Maliyeti</th>
+                            <td><%= parseFloat(toplamMaliyet.toplam_tasima || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) %> TL</td>
+                        </tr>
+                    </table>
+                    <div class="mt-3">
+                        <small style="color: #666;">
+                            <strong>Not:</strong> Bu maliyetler parseldeki tüm binaların maliyetlerinin toplamıdır. Senaryoya göre değişiklik gösterebilir.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="card" style="margin-top: 1.5rem; border-left: 4px solid #6c757d;">
+                <div class="card-header" style="background-color: #f8f9fa;">
+                    <strong>💰 Parsel Bazlı Tahmini Maliyet</strong>
+                </div>
+                <div class="card-body">
+                    <p style="color: #6c757d; margin: 0;">Bu parsel için henüz maliyet bilgisi bulunmuyor.</p>
+                </div>
+            </div>
+        <% } %>
+
+        <% if (binalar && binalar.length > 0) { %>
+            <div class="card">
+                <div class="card-header">Bu Parseldeki Binalar (<%= binalar.length %>)</div>
+                <div class="card-body">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Bina ID</th>
+                                <th>Yapım Yılı</th>
+                                <th>Bina Yaşı</th>
+                                <th>Kat Sayısı</th>
+                                <th>Daire Sayısı</th>
+                                <th>Acil Durum</th>
+                                <th>İşlemler</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% binalar.forEach(bina => { %>
+                                <tr>
+                                    <td><%= bina.bina_id %></td>
+                                    <td><%= bina.bina_yapim_yili %></td>
+                                    <td><%= bina.bina_yasi %></td>
+                                    <td><%= bina.kat_sayisi %></td>
+                                    <td><%= bina.daire_sayisi %></td>
+                                    <td>
+                                        <span class="badge badge-<%= bina.acil_durum_onceligi === 'Yüksek' ? 'danger' : bina.acil_durum_onceligi === 'Orta' ? 'warning' : 'success' %>">
+                                            <%= bina.acil_durum_onceligi %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="/binalar/<%= bina.bina_id %>" class="btn btn-sm btn-primary">Detay</a>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="card">
+                <div class="card-header">Bu Parseldeki Binalar</div>
+                <div class="card-body">
+                    <p>Bu parselde henüz bina bulunmuyor.</p>
+                </div>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

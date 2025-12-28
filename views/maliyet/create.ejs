@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/forms.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="card">
+            <div class="card-header">Maliyet Bilgileri</div>
+            <div class="card-body">
+                <form method="POST" action="/maliyet/create">
+                    <div class="form-group">
+                        <label class="form-label" for="bina_id">Bina *</label>
+                        <select class="form-select" id="bina_id" name="bina_id" required>
+                            <option value="">Bina Seçin</option>
+                            <% binalar.forEach(bina => { %>
+                                <option value="<%= bina.bina_id %>" 
+                                        <%= (selectedBina == bina.bina_id || (typeof maliyet !== 'undefined' && maliyet && maliyet.bina_id == bina.bina_id)) ? 'selected' : '' %>>
+                                    Bina #<%= bina.bina_id %> - <%= bina.bolgeler_ad || '' %>
+                                </option>
+                            <% }) %>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="yikim_maliyeti">Yıkım Maliyeti (TL)</label>
+                        <input type="number" step="0.01" class="form-control" id="yikim_maliyeti" name="yikim_maliyeti" 
+                               value="<%= typeof maliyet !== 'undefined' && maliyet ? maliyet.yikim_maliyeti : '0' %>" 
+                               min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="insaat_maliyeti">İnşaat Maliyeti (TL)</label>
+                        <input type="number" step="0.01" class="form-control" id="insaat_maliyeti" name="insaat_maliyeti" 
+                               value="<%= typeof maliyet !== 'undefined' && maliyet ? maliyet.insaat_maliyeti : '0' %>" 
+                               min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="tasima_maliyeti">Taşıma Maliyeti (TL)</label>
+                        <input type="number" step="0.01" class="form-control" id="tasima_maliyeti" name="tasima_maliyeti" 
+                               value="<%= typeof maliyet !== 'undefined' && maliyet ? maliyet.tasima_maliyeti : '0' %>" 
+                               min="0" required>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <strong>Not:</strong> Toplam maliyet otomatik olarak hesaplanacaktır.
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Kaydet</button>
+                        <a href="/maliyet" class="btn btn-primary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

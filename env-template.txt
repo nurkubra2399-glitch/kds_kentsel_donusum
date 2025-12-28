@@ -1,0 +1,32 @@
+# Veritabanı Bağlantı Bilgileri
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=yeni_kds_pr
+DB_PORT=3306
+
+# Sunucu Ayarları
+PORT=3000
+NODE_ENV=development
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

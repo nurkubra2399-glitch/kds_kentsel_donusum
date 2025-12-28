@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 class="page-title"><%= title %></h1>
+            <div class="d-flex gap-2">
+                <a href="/binalar/create" class="btn btn-success">Yeni Bina Ekle</a>
+                <a href="/binalar/risk-siralama" class="btn btn-warning">Risk Sıralaması</a>
+            </div>
+        </div>
+
+        <!-- Özet Kartlar: Risk Kategorileri -->
+        <%
+            const stats = (typeof riskIstatistikleri !== 'undefined' && riskIstatistikleri) ? riskIstatistikleri : { yuksek: 0, orta: 0, dusuk: 0 };
+            const yuksekSayi = parseInt(stats.yuksek) || 0;
+            const ortaSayi = parseInt(stats.orta) || 0;
+            const dusukSayi = parseInt(stats.dusuk) || 0;
+        %>
+        <div class="stats-grid" style="margin-bottom: 2rem;">
+            <div class="stat-card kritik">
+                <div class="stat-icon" style="background: rgba(220, 53, 69, 0.1); color: #dc3545;">⚠️</div>
+                <h3><%= yuksekSayi %></h3>
+                <p>Yüksek Riskli Bina</p>
+                <small style="color: #666;">Risk Skoru ≥ 60</small>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #f39c12;">
+                <div class="stat-icon" style="background: rgba(243, 156, 18, 0.1); color: #f39c12;">⚡</div>
+                <h3 style="color: #f39c12;"><%= ortaSayi %></h3>
+                <p>Orta Riskli Bina</p>
+                <small style="color: #666;">Risk Skoru 40-59</small>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #27ae60;">
+                <div class="stat-icon" style="background: rgba(39, 174, 96, 0.1); color: #27ae60;">✓</div>
+                <h3 style="color: #27ae60;"><%= dusukSayi %></h3>
+                <p>Düşük Riskli Bina</p>
+                <small style="color: #666;">Risk Skoru < 40</small>
+            </div>
+        </div>
+
+        <!-- Bina Risk Skoru Dağılımı Grafiği -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-body">
+                <h2 style="font-size: 1.25rem; font-weight: 600; color: #1e3a5f; margin-bottom: 1rem;">
+                    Bina Risk Skorları - Detaylı Görünüm
+                </h2>
+                
+                <div id="riskDagilimLoading" style="text-align: center; padding: 2rem; color: #64748b;">
+                    Grafik yükleniyor...
+                </div>
+                
+                <div id="riskDagilimError" style="display: none; text-align: center; padding: 2rem; color: #dc3545;">
+                    Veri yüklenirken hata oluştu.
+                </div>
+                
+                <div id="riskDagilimContainer" style="position: relative; height: 400px; margin-bottom: 1rem; display: none;">
+                    <canvas id="riskDagilimChart"></canvas>
+                </div>
+                
+                <p style="color: #64748b; font-size: 0.875rem; margin-top: 1rem; font-style: italic; border-top: 1px solid #e2e8f0; padding-top: 1rem;">
+                    Her bina barının üzerine gelindiğinde detaylı bilgileri görebilirsiniz. Grafik, binaları risk skorlarına göre sıralar.
+                </p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <!-- Filtre Bilgisi -->
+                <div id="riskFilterInfo" style="display: none; margin-bottom: 1rem; padding: 0.75rem 1rem; background: #e3f2fd; border-left: 4px solid #2196f3; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>
+                            <strong>Filtre Aktif:</strong> 
+                            <span id="filterText"></span>
+                            <span id="filterCount" style="color: #1976d2; font-weight: 600;"></span>
+                        </span>
+                        <button id="clearFilterBtn" class="btn btn-sm" style="background: #2196f3; color: white; border: none; padding: 0.25rem 0.75rem; border-radius: 4px; cursor: pointer;">
+                            Filtreyi Temizle
+                        </button>
+                    </div>
+                </div>
+                
+                <table class="table" id="binalarTable">
+                    <thead>
+                        <tr>
+                            <th>Öncelik</th>
+                            <th>Bölge</th>
+                            <th>Ada/Parsel</th>
+                            <th>Yapım Yılı</th>
+                            <th>Bina Yaşı</th>
+                            <th>Kat Sayısı</th>
+                            <th>Daire Sayısı</th>
+                            <th>Acil Durum</th>
+                            <th>Toplam Risk Skoru</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (binalar && binalar.length > 0) { %>
+                            <% binalar.forEach(bina => { %>
+                                <%
+                                    // Risk seviyesine göre satır arka plan rengi (çok hafif)
+                                    const risk = parseFloat(bina.toplam_risk) || 0;
+                                    let rowStyle = '';
+                                    if (risk >= 60) {
+                                        rowStyle = 'background-color: rgba(220, 53, 69, 0.05);';
+                                    } else if (risk >= 40) {
+                                        rowStyle = 'background-color: rgba(243, 156, 18, 0.05);';
+                                    }
+                                    
+                                    // Dönüşüm önceliği etiketi (risk + acil durum kombinasyonu)
+                                    let oncelikLabel = 'Normal';
+                                    let oncelikClass = 'secondary';
+                                    let oncelikIcon = '📋';
+                                    
+                                    if (risk >= 60 || bina.acil_durum_onceligi === 'Yüksek') {
+                                        oncelikLabel = 'Acil';
+                                        oncelikClass = 'danger';
+                                        oncelikIcon = '🔴';
+                                    } else if (risk >= 40 || bina.acil_durum_onceligi === 'Orta') {
+                                        oncelikLabel = 'Yüksek';
+                                        oncelikClass = 'warning';
+                                        oncelikIcon = '🟡';
+                                    } else if (risk > 0) {
+                                        oncelikLabel = 'Orta';
+                                        oncelikClass = 'info';
+                                        oncelikIcon = '🟢';
+                                    }
+                                    
+                                    // Risk nedenleri (yaş, kat, daire)
+                                    const riskNedenleri = [];
+                                    if (bina.bina_yasi >= 30) riskNedenleri.push({ icon: '📅', text: 'Yaş: ' + bina.bina_yasi + ' yıl' });
+                                    if (bina.kat_sayisi >= 5) riskNedenleri.push({ icon: '🏢', text: 'Kat: ' + bina.kat_sayisi });
+                                    if (bina.daire_sayisi >= 20) riskNedenleri.push({ icon: '🏠', text: 'Daire: ' + bina.daire_sayisi });
+                                    
+                                    // Risk skoru badge
+                                    let riskClass = 'success';
+                                    let riskLabel = 'Düşük';
+                                    if (risk >= 60) {
+                                        riskClass = 'danger';
+                                        riskLabel = 'Yüksek';
+                                    } else if (risk >= 40) {
+                                        riskClass = 'warning';
+                                        riskLabel = 'Orta';
+                                    } else if (risk === 0) {
+                                        riskClass = 'secondary';
+                                        riskLabel = 'Belirlenmemiş';
+                                    }
+                                %>
+                                <tr class="bina-row" 
+                                    data-risk-score="<%= risk %>"
+                                    <% if (rowStyle) { %> style="<%= rowStyle %>"<% } %>>
+                                    <td>
+                                        <span class="badge badge-<%= oncelikClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem; font-weight: 600;">
+                                            <%= oncelikIcon %> <%= oncelikLabel %>
+                                        </span>
+                                        <br>
+                                        <small style="color: #666; font-size: 0.75rem;">ID: #<%= bina.bina_id %></small>
+                                    </td>
+                                    <td>
+                                        <strong><%= bina.bolgeler_ad || '-' %></strong>
+                                        <br>
+                                        <small style="color: #666;"><%= bina.il %>, <%= bina.ilce %></small>
+                                    </td>
+                                    <td><%= bina.ada_no %>/<%= bina.parsel_no %></td>
+                                    <td><%= bina.bina_yapim_yili %></td>
+                                    <td><%= bina.bina_yasi %></td>
+                                    <td><%= bina.kat_sayisi %></td>
+                                    <td><%= bina.daire_sayisi %></td>
+                                    <td>
+                                        <span class="badge badge-<%= bina.acil_durum_onceligi === 'Yüksek' ? 'danger' : bina.acil_durum_onceligi === 'Orta' ? 'warning' : 'success' %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                            <%= bina.acil_durum_onceligi %>
+                                        </span>
+                                        <% if (riskNedenleri.length > 0) { %>
+                                            <div style="margin-top: 0.25rem;">
+                                                <% riskNedenleri.forEach(function(neden, index) { %>
+                                                    <small style="display: block; color: #666; font-size: 0.7rem; margin-top: 0.2rem;">
+                                                        <%= neden.icon %> <%= neden.text %>
+                                                    </small>
+                                                <% }); %>
+                                            </div>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <% if (risk > 0) { %>
+                                            <span class="badge badge-<%= riskClass %> risk-filter-badge" 
+                                                  style="font-size: 0.875rem; padding: 0.4rem 0.8rem; font-weight: 600; cursor: pointer;"
+                                                  data-risk-category="<%= riskClass %>"
+                                                  data-risk-min="<%= riskClass === 'danger' ? 60 : riskClass === 'warning' ? 40 : 0 %>"
+                                                  data-risk-max="<%= riskClass === 'danger' ? 100 : riskClass === 'warning' ? 59 : 39 %>"
+                                                  title="Bu risk kategorisindeki binaları filtrelemek için tıklayın">
+                                                <%= riskLabel %> (<%= risk.toFixed(1) %>)
+                                            </span>
+                                        <% } else { %>
+                                            <span class="badge badge-<%= riskClass %>" style="font-size: 0.875rem; padding: 0.4rem 0.8rem;">
+                                                <%= riskLabel %>
+                                            </span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            <a href="/binalar/<%= bina.bina_id %>" class="btn btn-sm btn-primary" title="Bina detayları, risk analizi ve maliyet bilgisi">Detay</a>
+                                            <a href="/binalar/<%= bina.bina_id %>/edit" class="btn btn-sm btn-warning">Düzenle</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="10" class="text-center">Bina bulunamadı. <a href="/binalar/create">İlk binayı ekleyin</a></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        let riskDagilimChart = null;
+        
+        // Bina detaylı liste verilerini yükle (her bina için ayrı bar)
+        async function loadRiskDagilimi() {
+            const loadingEl = document.getElementById('riskDagilimLoading');
+            const errorEl = document.getElementById('riskDagilimError');
+            const containerEl = document.getElementById('riskDagilimContainer');
+            
+            try {
+                console.log('[Bina Detaylı Liste] Veri yükleniyor...');
+                const response = await fetch('/api/binalar/detayli-liste');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const responseData = await response.json();
+                console.log('[Bina Detaylı Liste] API yanıtı:', responseData);
+                
+                if (responseData.success && responseData.data && responseData.data.length > 0) {
+                    loadingEl.style.display = 'none';
+                    errorEl.style.display = 'none';
+                    containerEl.style.display = 'block';
+                    initRiskDagilimChart(responseData.data);
+                } else {
+                    loadingEl.style.display = 'none';
+                    errorEl.textContent = 'Bina verisi bulunamadı.';
+                    errorEl.style.display = 'block';
+                    console.warn('[Bina Detaylı Liste] Veri bulunamadı');
+                }
+            } catch (error) {
+                console.error('[Bina Detaylı Liste] Hata:', error);
+                loadingEl.style.display = 'none';
+                errorEl.textContent = `Veri yüklenirken hata oluştu: ${error.message}`;
+                errorEl.style.display = 'block';
+            }
+        }
+        
+        // Bina Risk Skoru Dağılımı Grafiği - Her bina için ayrı bar
+        function initRiskDagilimChart(binalar) {
+            const ctx = document.getElementById('riskDagilimChart');
+            if (!ctx) {
+                console.error('[Bina Risk Dağılımı] Canvas elementi bulunamadı');
+                return;
+            }
+            
+            console.log('[Bina Risk Dağılımı] Grafik oluşturuluyor, bina sayısı:', binalar.length);
+            
+            // Verileri hazırla - her bina için ayrı bar
+            const labels = binalar.map(bina => `Bina ${bina.bina_id}`);
+            const riskSkorlari = binalar.map(bina => parseFloat(bina.toplam_risk_skoru) || 0);
+            
+            // Renk skalası - risk seviyesine göre
+            const backgroundColors = riskSkorlari.map(risk => {
+                if (risk >= 80) {
+                    return 'rgba(220, 53, 69, 0.8)'; // Kırmızı - Çok yüksek risk
+                } else if (risk >= 60) {
+                    return 'rgba(243, 156, 18, 0.8)'; // Turuncu - Yüksek risk
+                } else if (risk >= 40) {
+                    return 'rgba(255, 193, 7, 0.8)'; // Sarı - Orta risk
+                } else {
+                    return 'rgba(39, 174, 96, 0.8)'; // Yeşil - Düşük risk
+                }
+            });
+            
+            // Chart'ı oluştur veya güncelle
+            if (riskDagilimChart) {
+                riskDagilimChart.destroy();
+            }
+            
+            // Bina verilerini closure'a al (tooltip için)
+            const binaVerileri = binalar || [];
+            
+            // Acil durum önceliği çevirici
+            function getAcilDurumText(oncelik) {
+                if (!oncelik) return 'Belirtilmemiş';
+                const oncelikLower = oncelik.toLowerCase();
+                if (oncelikLower.includes('yüksek') || oncelikLower.includes('high')) return 'Yüksek';
+                if (oncelikLower.includes('orta') || oncelikLower.includes('medium')) return 'Orta';
+                if (oncelikLower.includes('düşük') || oncelikLower.includes('low')) return 'Düşük';
+                return oncelik;
+            }
+            
+            // Açıklama oluşturucu
+            function generateAciklama(bina) {
+                const risk = parseFloat(bina.toplam_risk_skoru) || 0;
+                const yas = parseInt(bina.bina_yasi) || 0;
+                const kat = parseInt(bina.kat_sayisi) || 0;
+                const daire = parseInt(bina.daire_sayisi) || 0;
+                
+                let aciklama = '';
+                
+                if (risk >= 80) {
+                    aciklama = 'Yüksek risk – Acil müdahale gerekli';
+                } else {
+                    aciklama = 'Bu bina';
+                }
+                
+                const ozellikler = [];
+                if (yas >= 30) ozellikler.push('eski yapı');
+                if (kat >= 5) ozellikler.push('çok katlı yapı');
+                if (daire >= 20) ozellikler.push('yoğun konut');
+                
+                if (ozellikler.length > 0) {
+                    if (risk >= 80) {
+                        aciklama += `. ${yas} yıllık ${ozellikler.join(', ')}.`;
+                    } else {
+                        aciklama += ` ${yas} yıllık ${ozellikler.join(', ')}.`;
+                    }
+                } else if (risk < 80) {
+                    aciklama += ` ${yas} yıllık bir yapıdır.`;
+                }
+                
+                if (risk >= 80 && (yas >= 30 || kat >= 5 || daire >= 20)) {
+                    aciklama += ' Yoğun kullanım ve yapı yaşı nedeniyle acil dönüşüm önceliği taşımaktadır.';
+                }
+                
+                return aciklama;
+            }
+            
+            riskDagilimChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Toplam Risk Skoru',
+                        data: riskSkorlari,
+                        backgroundColor: backgroundColors,
+                        borderColor: backgroundColors.map(c => c.replace('0.8', '1')),
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            borderColor: 'rgba(255, 255, 255, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            titleFont: {
+                                size: 14,
+                                weight: 'bold',
+                                family: "'Segoe UI', sans-serif"
+                            },
+                            bodyFont: {
+                                size: 12,
+                                family: "'Segoe UI', sans-serif"
+                            },
+                            displayColors: true,
+                            callbacks: {
+                                title: function(context) {
+                                    const index = context[0].dataIndex;
+                                    const bina = binaVerileri[index];
+                                    if (bina) {
+                                        return `Bina ID: ${bina.bina_id}`;
+                                    }
+                                    return context[0].label;
+                                },
+                                label: function(context) {
+                                    const index = context.dataIndex;
+                                    const bina = binaVerileri[index];
+                                    if (!bina) return [];
+                                    
+                                    const tooltipLines = [];
+                                    
+                                    // Bölge
+                                    tooltipLines.push(`Bölge: ${bina.bolge || 'Bilinmeyen'}`);
+                                    
+                                    // Yapım Yılı
+                                    if (bina.yapim_yili) {
+                                        tooltipLines.push(`Yapım Yılı: ${bina.yapim_yili}`);
+                                    }
+                                    
+                                    // Bina Yaşı
+                                    tooltipLines.push(`Bina Yaşı: ${bina.bina_yasi || 0} yıl`);
+                                    
+                                    // Kat Sayısı
+                                    tooltipLines.push(`Kat Sayısı: ${bina.kat_sayisi || 0}`);
+                                    
+                                    // Daire Sayısı
+                                    tooltipLines.push(`Daire Sayısı: ${bina.daire_sayisi || 0}`);
+                                    
+                                    // Acil Durum
+                                    tooltipLines.push(`Acil Durum: ${getAcilDurumText(bina.acil_durum_onceligi)}`);
+                                    
+                                    // Toplam Risk Skoru
+                                    tooltipLines.push(`Toplam Risk Skoru: ${parseFloat(bina.toplam_risk_skoru || 0).toFixed(1)}`);
+                                    
+                                    // Açıklama
+                                    tooltipLines.push('');
+                                    tooltipLines.push(generateAciklama(bina));
+                                    
+                                    return tooltipLines;
+                                },
+                                labelColor: function(context) {
+                                    const index = context.dataIndex;
+                                    const bina = binaVerileri[index];
+                                    const risk = parseFloat(bina?.toplam_risk_skoru) || 0;
+                                    
+                                    let color = 'rgba(128, 128, 128, 0.8)';
+                                    if (risk >= 80) {
+                                        color = 'rgba(220, 53, 69, 0.8)';
+                                    } else if (risk >= 60) {
+                                        color = 'rgba(243, 156, 18, 0.8)';
+                                    } else if (risk >= 40) {
+                                        color = 'rgba(255, 193, 7, 0.8)';
+                                    } else {
+                                        color = 'rgba(39, 174, 96, 0.8)';
+                                    }
+                                    
+                                    return {
+                                        borderColor: color.replace('0.8', '1'),
+                                        backgroundColor: color
+                                    };
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Toplam Risk Skoru',
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#1e3a5f'
+                            },
+                            ticks: {
+                                font: {
+                                    size: 11,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#718096',
+                                stepSize: 10
+                            },
+                            grid: {
+                                color: '#e2e8f0'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Bina ID',
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#1e3a5f'
+                            },
+                            ticks: {
+                                font: {
+                                    size: 10,
+                                    family: "'Segoe UI', sans-serif"
+                                },
+                                color: '#4a5568',
+                                maxRotation: 45,
+                                minRotation: 45,
+                                maxTicksLimit: 20 // Çok fazla bina varsa sadece bazı label'ları göster
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    onClick: (event, activeElements) => {
+                        if (activeElements && activeElements.length > 0) {
+                            const element = activeElements[0];
+                            const index = element.index;
+                            const bina = binaVerileri[index];
+                            if (bina && bina.bina_id) {
+                                // Maliyet analizi sayfasına yönlendir, bina ID ile
+                                window.location.href = `/analiz/maliyet?bina_id=${bina.bina_id}`;
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Chart.js yüklendiğinde ve sayfa hazır olduğunda veriyi yükle
+        function initChart() {
+            if (typeof Chart === 'undefined') {
+                console.error('[Bina Risk Dağılımı] Chart.js yüklenmedi, tekrar deneniyor...');
+                setTimeout(initChart, 100);
+                return;
+            }
+            console.log('[Bina Risk Dağılımı] Chart.js yüklendi, veri yükleniyor...');
+            loadRiskDagilimi();
+        }
+        
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initChart);
+        } else {
+            setTimeout(initChart, 100);
+        }
+        
+        // Risk Filtreleme Fonksiyonları
+        let activeFilter = null;
+        
+        // Sayfa yüklendiğinde event listener'ları ekle
+        function initRiskFilter() {
+            console.log('[Risk Filtresi] Event listenerlar ekleniyor...');
+            
+            // Risk badge'lerine click event ekle (event delegation)
+            document.addEventListener('click', function(e) {
+                // Badge'e veya içindeki text'e tıklandığında çalışsın
+                const badge = e.target.closest('.risk-filter-badge');
+                if (badge) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const riskCategory = badge.getAttribute('data-risk-category');
+                    const riskMin = parseFloat(badge.getAttribute('data-risk-min')) || 0;
+                    const riskMax = parseFloat(badge.getAttribute('data-risk-max')) || 100;
+                    
+                    console.log('[Risk Filtresi] Badge tıklandı:', { riskCategory, riskMin, riskMax });
+                    
+                    // Filtreyi uygula
+                    applyRiskFilter(riskCategory, riskMin, riskMax, badge);
+                }
+                
+                // Filtre temizleme butonu
+                if (e.target.id === 'clearFilterBtn' || e.target.closest('#clearFilterBtn')) {
+                    e.preventDefault();
+                    clearRiskFilter();
+                }
+            });
+            
+            // Badge sayısını kontrol et
+            const badges = document.querySelectorAll('.risk-filter-badge');
+            console.log('[Risk Filtresi] Bulunan badge sayisi:', badges.length);
+            
+            // Satır sayısını kontrol et
+            const rows = document.querySelectorAll('.bina-row');
+            console.log('[Risk Filtresi] Bulunan satir sayisi:', rows.length);
+        }
+        
+        // Sayfa yüklendiğinde başlat
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initRiskFilter);
+        } else {
+            initRiskFilter();
+        }
+        
+        // Risk filtresini uygula
+        function applyRiskFilter(category, min, max, badge) {
+            console.log('[Risk Filtresi] Filtre uygulanıyor:', { category, min, max });
+            activeFilter = { category, min, max };
+            
+            // Tüm satırları göster
+            const rows = document.querySelectorAll('.bina-row');
+            let visibleCount = 0;
+            let hiddenCount = 0;
+            
+            console.log('[Risk Filtresi] Toplam satır sayısı:', rows.length);
+            
+            rows.forEach((row, index) => {
+                const riskScore = parseFloat(row.getAttribute('data-risk-score')) || 0;
+                
+                if (riskScore >= min && riskScore <= max) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                    hiddenCount++;
+                }
+            });
+            
+            console.log('[Risk Filtresi] Görünür:', visibleCount, 'Gizli:', hiddenCount);
+            
+            // Filtre bilgisini göster
+            const filterInfo = document.getElementById('riskFilterInfo');
+            const filterText = document.getElementById('filterText');
+            const filterCount = document.getElementById('filterCount');
+            
+            let categoryText = '';
+            if (category === 'danger') {
+                categoryText = 'Yüksek Riskli (60+)';
+            } else if (category === 'warning') {
+                categoryText = 'Orta Riskli (40-59)';
+            } else if (category === 'success') {
+                categoryText = 'Düşük Riskli (0-39)';
+            }
+            
+            filterText.textContent = categoryText + ' - ';
+            filterCount.textContent = `${visibleCount} bina gösteriliyor`;
+            filterInfo.style.display = 'block';
+            
+            // Aktif badge'i vurgula
+            document.querySelectorAll('.risk-filter-badge').forEach(b => {
+                b.style.opacity = '1';
+                b.style.transform = 'scale(1)';
+            });
+            badge.style.opacity = '0.7';
+            badge.style.transform = 'scale(0.95)';
+            badge.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+            
+            console.log(`[Risk Filtresi] ${categoryText} uygulandı: ${visibleCount} bina gösteriliyor`);
+        }
+        
+        // Filtreyi temizle
+        function clearRiskFilter() {
+            activeFilter = null;
+            
+            // Tüm satırları göster
+            const rows = document.querySelectorAll('.bina-row');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+            
+            // Filtre bilgisini gizle
+            document.getElementById('riskFilterInfo').style.display = 'none';
+            
+            // Badge vurgularını kaldır
+            document.querySelectorAll('.risk-filter-badge').forEach(b => {
+                b.style.opacity = '1';
+                b.style.transform = 'scale(1)';
+                b.style.boxShadow = '';
+            });
+            
+            console.log('[Risk Filtresi] Filtre temizlendi');
+        }
+    </script>
+</body>
+</html>
+

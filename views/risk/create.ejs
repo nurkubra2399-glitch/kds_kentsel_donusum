@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/forms.js" defer></script>
+</head>
+<body>
+    <%- include('../partials/header') %>
+
+    <main class="container">
+        <h1 class="page-title"><%= title %></h1>
+
+        <div class="card">
+            <div class="card-header">Risk Puanı Bilgileri</div>
+            <div class="card-body">
+                <form method="POST" action="/risk/create">
+                    <div class="form-group">
+                        <label class="form-label" for="bina_id">Bina *</label>
+                        <select class="form-select" id="bina_id" name="bina_id" required>
+                            <option value="">Bina Seçin</option>
+                            <% binalar.forEach(bina => { %>
+                                <option value="<%= bina.bina_id %>" 
+                                        <%= (selectedBina == bina.bina_id || (typeof risk !== 'undefined' && risk && risk.bina_id == bina.bina_id)) ? 'selected' : '' %>>
+                                    Bina #<%= bina.bina_id %> - <%= bina.bolgeler_ad || '' %>
+                                </option>
+                            <% }) %>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="yapisal_risk">Yapısal Risk (0-100)</label>
+                        <input type="number" step="0.01" class="form-control" id="yapisal_risk" name="yapisal_risk" 
+                               value="<%= typeof risk !== 'undefined' && risk ? risk.yapisal_risk : '0' %>" 
+                               min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="zemin_risk">Zemin Risk (0-100)</label>
+                        <input type="number" step="0.01" class="form-control" id="zemin_risk" name="zemin_risk" 
+                               value="<%= typeof risk !== 'undefined' && risk ? risk.zemin_risk : '0' %>" 
+                               min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="nufus_risk">Nüfus Risk (0-100)</label>
+                        <input type="number" step="0.01" class="form-control" id="nufus_risk" name="nufus_risk" 
+                               value="<%= typeof risk !== 'undefined' && risk ? risk.nufus_risk : '0' %>" 
+                               min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="sosyal_risk">Sosyal Risk (0-100)</label>
+                        <input type="number" step="0.01" class="form-control" id="sosyal_risk" name="sosyal_risk" 
+                               value="<%= typeof risk !== 'undefined' && risk ? risk.sosyal_risk : '0' %>" 
+                               min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="toplam_risk">Toplam Risk (0-100)</label>
+                        <input type="number" step="0.01" class="form-control" id="toplam_risk" name="toplam_risk" 
+                               value="<%= typeof risk !== 'undefined' && risk ? risk.toplam_risk : '0' %>" 
+                               min="0" max="100" required>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">Kaydet</button>
+                        <a href="/risk" class="btn btn-primary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+</body>
+</html>
+

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hata - KDS Kentsel Dönüşüm</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <%- include('partials/header') %>
+
+    <main class="container">
+        <div class="card">
+            <div class="card-header">Hata</div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <%= error || 'Bir hata oluştu' %>
+                </div>
+                <a href="/analiz/dashboard" class="btn btn-primary">Ana Sayfaya Dön</a>
+            </div>
+        </div>
+    </main>
+
+    <%- include('partials/footer') %>
+</body>
+</html>
